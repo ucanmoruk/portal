@@ -2,3 +2,5 @@
 
 /* CRM uses the same compact spacing as the portal forms. */
 .heading h1{font-size:23px;letter-spacing:-.6px}.stat{padding:14px;border-radius:10px}.stat strong{font-size:23px}.dialogHeader{padding:18px 22px}.dialogBody{padding:20px 22px;gap:16px}.dialogHeader h2{font-size:18px}.fields{gap:12px}.card{padding:14px;gap:10px}.composer{gap:12px}.aiBox{padding:12px}.aiBox summary{cursor:pointer;font-size:12px;color:var(--color-text-secondary)}
+
+.mailSteps{display:flex;list-style:none;padding:0;margin:0;gap:20px;flex-wrap:wrap;color:var(--color-text-secondary);font-size:12px}.mailSteps li:last-child{color:var(--color-accent)}.mailSection{display:grid;gap:12px;padding:18px 0;border-top:1px solid var(--color-border-light)}.mailSection header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.mailSection h3{margin:0;font-size:14px}.mailSection p{margin:0}.mailSection>.badge{justify-self:start}.optionalMail{font-size:12px}.optionalMail summary{cursor:pointer;color:var(--color-text-secondary);padding:6px 0}.optionalMail[open]{display:grid;gap:10px;padding-bottom:8px}

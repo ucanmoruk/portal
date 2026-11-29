@@ -17,5 +17,8 @@ const request = (body, origin = 'https://portal.test') => new Request('https://p
  assert.equal((await route.POST(request({provider:'openai',model:'',apiKey:'bad\nkey'}))).status,400);
  assert.equal((await route.POST(request({provider:'openai',model:'',apiKey:''},'https://other.test'))).status,403);
  assert.equal((await route.POST(request({provider:'other',model:'',apiKey:''}))).status,400);
+ const previous = Object.fromEntries(['CRM_AI_PROVIDER','OPENAI_API_KEY','OPENAI_MODEL'].map(k=>[k,process.env[k]]));
+ try { process.env.CRM_AI_PROVIDER='openai';process.env.OPENAI_API_KEY='shared-agent-environment-key';process.env.OPENAI_MODEL='agent-model';const shared=await config.crmSalesAiConfig();assert.equal(shared.apiKey,'shared-agent-environment-key');assert.equal(shared.model,'agent-model'); }
+ finally {for(const [key,value] of Object.entries(previous)) {if(value===undefined)delete process.env[key];else process.env[key]=value;}}
  console.log('PASS sales AI settings: admin-only, no key returned, selected-provider isolation, blank-key preservation, key replacement, model selection, origin and input validation. In-memory settings only.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,3 +1,4 @@
+import { isCrmSameOrigin } from "@/lib/crmOrigin";
 import { z } from "zod";
 import { getPortalUser } from "@/lib/portalYetki";
 import { CrmError, findCrmRecord, insertCrmRecord, listCrmRecords, saveCrmRecord } from "@/lib/crmStore";
@@ -11,8 +12,8 @@ export const runtime = "nodejs";
 export const maxDuration = 90;
 const id = z.string().uuid(), version = z.number().int().nonnegative();
 const command = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("draft"), id, version, companyId: id, outreachId: id.optional(), cc: z.array(z.string().trim().email()).max(19).default([]), addSignature: z.boolean().default(false), to: z.string().trim().email().max(320).optional(), subject: z.string().trim().min(1).max(500).refine(s => !/[\r\n]/.test(s)), body: z.string().trim().min(1).max(CRM_EMAIL_LIMIT), format: z.enum(["text", "html"]).default("html") }).strict(),
-  z.object({ action: z.literal("send"), id, version: version.positive(), confirmTo: z.string().email(), confirmCc: z.array(z.string().email()).max(19).default([]), confirmFrom: z.string().min(1).max(500) }).strict(),
+  z.object({ action: z.literal("draft"), id, version, companyId: id, outreachId: id.optional(), cc: z.array(z.string().trim().email()).max(30).default([]), addSignature: z.boolean().default(false), to: z.string().trim().email().max(320).optional(), subject: z.string().trim().min(1).max(500).refine(s => !/[\r\n]/.test(s)), body: z.string().trim().min(1).max(CRM_EMAIL_LIMIT), format: z.enum(["text", "html"]).default("html") }).strict(),
+  z.object({ action: z.literal("send"), id, version: version.positive(), confirmTo: z.string().email(), confirmCc: z.array(z.string().email()).max(30).default([]), confirmFrom: z.string().min(1).max(500) }).strict(),
   z.object({ action: z.literal("resolve"), id, version: version.positive(), outcome: z.enum(["Gönderildi", "Gönderilmedi"]), note: z.string().trim().min(5).max(2000) }).strict(),
 ]);
 function failure(error: unknown) {
@@ -47,8 +48,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const user = await getPortalUser();
   if (!user?.can("iletisim.crm")) return Response.json({ error: "CRM erişim yetkiniz yok." }, { status: user ? 403 : 401 });
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return Response.json({ error: "Geçersiz kaynak." }, { status: 403 });
+  if (!isCrmSameOrigin(request)) return Response.json({ error: "Geçersiz kaynak." }, { status: 403 });
   try {
     if (Number(request.headers.get("content-length") || 0) > 2_000_000) throw new CrmError("Mail içeriği çok büyük.", 413);
     const raw = await request.text();
@@ -58,7 +58,9 @@ export async function POST(request: Request) {
       const company = await getCompany(body.companyId), existing = await findCrmRecord(body.id);
       if (existing && (existing.kind !== "mail" || (existing.data as CrmMail).companyId !== company.id)) throw new CrmError("Geçersiz taslak kimliği.", 409);
       if (existing && !["Taslak", "Hata"].includes((existing.data as CrmMail).state)) throw new CrmError("İşleme alınmış mail değiştirilemez. Yeni mail oluşturun.", 409);
-      const recipients = crmCompanyContacts(company.data);
+      const linked = body.outreachId ? await findCrmRecord(body.outreachId) : null;
+      const editable = linked?.kind === "outreach" && "companyId" in linked.data && linked.data.companyId === company.id && "editableRecipients" in linked.data && linked.data.editableRecipients === true;
+      const recipients = editable && "recipients" in linked.data ? linked.data.recipients : crmCompanyContacts(company.data);
       if (!body.to && recipients.length > 1) throw new CrmError("Bu firmada birden fazla adres var. Gönderilecek kişiyi / e-posta adresini seçin.");
       const recipient = recipients.find(c => c.email.toLowerCase() === (body.to || recipients[0]?.email || "").toLowerCase());
       if (body.to && !recipient) throw new CrmError("Seçilen e-posta bu firmaya kayıtlı değil. Alıcıyı yeniden seçin.", 409);
@@ -70,7 +72,7 @@ export async function POST(request: Request) {
       if (!emailHasContent(rendered)) throw new CrmError("Mail içeriği boş olamaz.");
       const html = body.addSignature ? appendCrmSignature(rendered, await crmSalesSignatureHtml()) : rendered;
       if (!emailHasContent(html)) throw new CrmError("Mail içeriği boş olamaz.");
-      const draft: CrmMail = { outreachId: body.outreachId, cc: cc.filter((c): c is NonNullable<typeof c> => !!c), name: `${company.data.name} · ${body.subject}`, companyId: company.id, companyVersion: company.version, companyName: company.data.name,
+      const draft: CrmMail = { outreachId: body.outreachId, editableRecipients: !!editable, cc: cc.filter((c): c is NonNullable<typeof c> => !!c), name: `${company.data.name} · ${body.subject}`, companyId: company.id, companyVersion: company.version, companyName: company.data.name,
         to: recipient?.email || "", toName: recipient?.name || "", toRole: recipient?.role || "", subject: body.subject, body: content, format: body.format, html, renderedSubject: renderCrmTemplate(body.subject, recipientCompany).replace(/[\r\n]/g, " "),
         state: "Taslak", from: "", startedAt: null, sentAt: null, messageId: "", error: "", history: (existing?.data as CrmMail | undefined)?.history || [] };
       if (existing) {
@@ -100,13 +102,17 @@ export async function POST(request: Request) {
     if (!user.can("iletisim.crm.mail-gonder")) throw new CrmError("Mail gönderim yetkiniz yok.", 403);
     if (!["Taslak", "Hata"].includes(record.data.state)) throw new CrmError("Bu mail zaten işleme alındı. Tekrar gönderilmedi; geçmişteki sonucunu kontrol edin.", 409);
     const company = await getCompany(record.data.companyId);
-    const recipient = crmCompanyContacts(company.data).find(c => c.email.toLowerCase() === record.data.to.toLowerCase());
+    const linked = record.data.editableRecipients && record.data.outreachId ? await findCrmRecord(record.data.outreachId) : null;
+    const reviewed = linked?.kind === "outreach" && "companyId" in linked.data && linked.data.companyId === company.id && "recipients" in linked.data ? linked.data.recipients : null;
+    if (record.data.editableRecipients && !reviewed) throw new CrmError("Alıcı kontrolü bulunamadı. Yeni gönderim kontrolü hazırlayın.", 409);
+    const allowed = reviewed || crmCompanyContacts(company.data);
+    const recipient = allowed.find(c => c.email.toLowerCase() === record.data.to.toLowerCase());
     if (!recipient) throw new CrmError("Kaydedilen alıcı artık bu firmaya kayıtlı değil. Alıcıyı seçip taslağı yeniden kaydedin.", 409);
     const to = z.string().email().max(320).parse(recipient.email);
     if (to.toLowerCase() !== record.data.to.toLowerCase() || to.toLowerCase() !== body.confirmTo.toLowerCase() || company.version !== record.data.companyVersion) throw new CrmError("Firma veya alıcı bilgisi değişti. Taslağı yeniden kaydedip önizleyin.", 409);
     const cc = record.data.cc || [];
     const confirmedCc = body.confirmCc.map(c => c.toLowerCase()).sort();
-    if (JSON.stringify(confirmedCc) !== JSON.stringify(cc.map(c => c.email.toLowerCase()).sort()) || cc.some(c => !crmCompanyContacts(company.data).some(current => current.email.toLowerCase() === c.email.toLowerCase()))) throw new CrmError("CC alıcıları değişti. Gönderim kontrolünü yeniden açın.", 409);
+    if (JSON.stringify(confirmedCc) !== JSON.stringify(cc.map(c => c.email.toLowerCase()).sort()) || cc.some(c => !allowed.some(current => current.email.toLowerCase() === c.email.toLowerCase()))) throw new CrmError("CC alıcıları değişti. Gönderim kontrolünü yeniden açın.", 409);
     const allTo = [to, ...cc.map(c => c.email)];
     const rows = await listCrmRecords();
     if (rows.some(r => r.kind === "company" && crmCompanyContacts(r.data as CrmCompany).some(c => allTo.some(address => c.email.toLowerCase() === address.toLowerCase())) && (r.data as CrmCompany).permission === "Ret")) throw new CrmError("Bu e-posta adresi için ret kaydı var. Mail gönderilmedi.", 409);

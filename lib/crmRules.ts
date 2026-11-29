@@ -37,7 +37,7 @@ export type CrmCampaign = { name: string; listId: string; templateId: string; su
 export const CRM_MAIL_STATES = ["Taslak", "Gönderiliyor", "Gönderildi", "Hata", "Belirsiz"] as const;
 export type CrmMailState = typeof CRM_MAIL_STATES[number];
 export type CrmMail = {
-  outreachId?: string; cc?: CrmContact[]; acceptedRecipients?: string[]; rejectedRecipients?: string[];
+  outreachId?: string; editableRecipients?: boolean; cc?: CrmContact[]; acceptedRecipients?: string[]; rejectedRecipients?: string[];
   name: string; companyId: string; companyVersion: number; companyName: string; to: string; toName?: string; toRole?: string;
   subject: string; body: string; format: "text" | "html"; html: string; renderedSubject: string;
   state: CrmMailState; from: string; startedAt: string | null; sentAt: string | null;

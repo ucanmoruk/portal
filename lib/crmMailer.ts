@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { uniqueMailSignatureHtml } from "@/lib/uniqueMailSignature";
+import { crmBusraSignatureHtml } from "@/lib/crmBusraSignature";
 import nodemailer from "nodemailer";
 import { z } from "zod";
 import { getAllSettings } from "@/lib/settings";
@@ -20,7 +20,7 @@ export async function crmMailConfig() {
   const port = Number(setting("MAIL_PORT", "465"));
   const secure = setting("MAIL_SECURE", port === 465 ? "true" : "false") === "true";
   if (!host || /[\s/\\]/.test(host) || !user || !pass || !Number.isInteger(port) || port < 1 || port > 65535) throw new CrmError("SMTP ayarları eksik veya geçersiz. Yönetim › Ayarlar bölümündeki mail ayarlarını kontrol edin.", 503);
-  const from = address("Oğuzhan Eker <oguzhan@uniqueanalyse.com>");
+  const from = address("Büşra Albayrak <busra@uniqueanalyse.com>");
   const replyTo = { ...from };
   return { host, port, secure, user, pass, from, replyTo };
 }
@@ -42,5 +42,5 @@ export function createCrmTransport(config: Awaited<ReturnType<typeof crmMailConf
 
 export async function crmSalesSignatureHtml() {
   const logo = await readFile(path.join(process.cwd(), "public", "unique-logo.png"));
-  return uniqueMailSignatureHtml(`data:image/png;base64,${logo.toString("base64")}`);
+  return crmBusraSignatureHtml(`data:image/png;base64,${logo.toString("base64")}`);
 }

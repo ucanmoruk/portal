@@ -1,3 +1,4 @@
+import { isCrmSameOrigin } from "@/lib/crmOrigin";
 import { z } from "zod";
 import { getPortalUser } from "@/lib/portalYetki";
 import { crmPool, CrmError, insertCrmRecord, listCrmRecords, saveCrmRecord } from "@/lib/crmStore";
@@ -48,8 +49,7 @@ export async function POST(request: Request) {
   const user = await getPortalUser();
   if (!user?.can("iletisim.crm")) return Response.json({ error: "CRM erişim yetkiniz yok." }, { status: user ? 403 : 401 });
   // Reject cross-site mutations even when a browser has a valid portal session.
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) return Response.json({ error: "Geçersiz kaynak." }, { status: 403 });
+  if (!isCrmSameOrigin(request)) return Response.json({ error: "Geçersiz kaynak." }, { status: 403 });
   try {
     if (Number(request.headers.get("content-length") || 0) > 2_000_000) throw new CrmError("Dosya / istek çok büyük.", 413);
     const raw = await request.text();

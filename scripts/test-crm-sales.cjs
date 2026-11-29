@@ -19,7 +19,7 @@ const store = { CrmError,
 };
 const permissions = { async getPortalUser() { return signedIn ? { userName: 'Test User', isAdmin: false, can: key => key === 'iletisim.crm' ? allowed : key === 'iletisim.crm.mail-gonder' ? canSend : key === 'iletisim.unique-talep' ? canIncoming : true } : null; } };
 const mailer = {
-  crmSalesSignatureHtml: async () => require("../lib/uniqueMailSignature.ts").uniqueMailSignatureHtml("data:image/png;base64,aGVsbG8="),
+  crmSalesSignatureHtml: async () => require("../lib/crmBusraSignature.ts").crmBusraSignatureHtml("data:image/png;base64,aGVsbG8="),
   async crmMailConfig() { return { from: { name: 'Test', address: 'sender@example.test' }, replyTo: { address: 'sender@example.test' } }; },
   crmEmbeddedImages: (html) => ({ html, attachments: [] }),
   createCrmTransport() { return { async sendMail(message) { if (delaySend) await delaySend; if (smtpError) throw Object.assign(Error('SMTP uncertainty'), { code: smtpError }); recipients.push(message); return { accepted: partial ? message.envelope.to.slice(0, 1) : message.envelope.to, rejected: partial ? message.envelope.to.slice(1) : [], messageId: message.messageId }; }, close() {} }; }
@@ -53,14 +53,14 @@ async function ok(body) { const r = await post(body); assert.equal(r.status, 200
   const saved = await ok({ action: 'saveDraft', id: randomUUID(), version: 0, companyId: company.id, subject: ai.draft.subject, body: ai.draft.body });
   assert.equal(saved.batch.data.state, 'Taslak'); assert.equal(recipients.length, 0);
   const review = async () => (await ok({ action: 'review', id: randomUUID(), companyId: company.id, subject: 'Merhaba {{firma}}', body: 'Sayın {{yetkili}}, ihtiyaçlarınızı görüşebiliriz.' })).batch;
-  let batch = await review(); assert.equal(batch.data.recipients.length, 2); assert(batch.data.recipients.every(r => r.mailVersion === 1)); assert.equal(recipients.length, 0);
+  let batch = await review(); assert.equal(batch.data.recipients.length, 3); assert(batch.data.recipients.every(r => r.mailVersion === 1)); assert.equal(recipients.length, 0);
   assert.equal((await ok({ action: 'review', id: batch.id, companyId: company.id, subject: batch.data.subject, body: batch.data.body })).batch.id, batch.id);
   const send = b => post({ action: 'send', id: b.id, version: b.version, confirmTo: b.data.recipients.map(r => r.email), confirmFrom: b.data.sender });
   canSend = false; assert.equal((await send(batch)).status, 403); canSend = true;
   assert.equal((await post({ action: 'send', id: batch.id, version: batch.version, confirmTo: ['intruder@example.test'], confirmFrom: batch.data.sender })).status, 409);
   let release; delaySend = new Promise(resolve => { release = resolve; });
   const first = send(batch); await new Promise(resolve => setTimeout(resolve, 20)); assert.equal((await send(batch)).status, 409); release(); assert.equal((await first).status, 200); delaySend = null;
-  assert.equal(recipients.length, 1); assert(recipients[0].html.includes('Ayşe')); assert(recipients[0].html.includes('Managing Director')); assert(recipients[0].html.includes('Oğuzhan')); assert.deepEqual(recipients[0].envelope.to, ['ayse@example.test','mehmet@example.test']); assert.equal(recipients[0].cc[0].address, 'mehmet@example.test'); assert(!recipients[0].bcc);
+  assert.equal(recipients.length, 1); assert(recipients[0].html.includes('Ayşe')); assert(recipients[0].html.includes('Büşra Albayrak')); assert(recipients[0].html.includes('+90 (540) 886 16 27')); assert.deepEqual(recipients[0].envelope.to, ['ayse@example.test','mehmet@example.test','oguzhan@uniqueanalyse.com']); assert.equal(recipients[0].cc[0].address, 'mehmet@example.test'); assert(!recipients[0].bcc);
   assert.equal((await send(batch)).status, 409);
   let data = await (await get()).json(); assert.equal(data.stats[company.id].sent, 1); assert.equal(data.stats[company.id].touches, 1); assert.equal(data.mails[0].data.html, '');
   batch = await review(); const changed = await store.findCrmRecord(batch.data.recipients[0].mailId); await store.saveCrmRecord(changed, { ...changed.data, body: 'Changed after review' }, 'Other user');
@@ -74,16 +74,31 @@ async function ok(body) { const r = await post(body); assert.equal(r.status, 200
   const refusal = await store.insertCrmRecord('company',{...fields,name:'CC refusal',email:'mehmet@example.test',contacts:[],permission:'Ret',customerId:null,source:'Manuel'},'Test');
   assert.equal((await send(batch)).status,200); assert.equal(recipients.length,1,'CC refusal must block the whole message'); rows=rows.filter(r=>r.id!==refusal.id);
   batch = await review(); partial=true; const silent=console.error; console.error=()=>{}; assert.equal((await send(batch)).status,200); console.error=silent; partial=false;
-  const partialMail=await store.findCrmRecord(batch.data.recipients[0].mailId); assert.equal(partialMail.data.state,'Belirsiz'); assert.deepEqual(partialMail.data.acceptedRecipients,['ayse@example.test']); assert.deepEqual(partialMail.data.rejectedRecipients,['mehmet@example.test']); assert.equal((await send(batch)).status,409);
+  const partialMail=await store.findCrmRecord(batch.data.recipients[0].mailId); assert.equal(partialMail.data.state,'Belirsiz'); assert.deepEqual(partialMail.data.acceptedRecipients,['ayse@example.test']); assert.deepEqual(partialMail.data.rejectedRecipients,['mehmet@example.test','oguzhan@uniqueanalyse.com']); assert.equal((await send(batch)).status,409);
   batch = await review(); const latest = await store.findCrmRecord(company.id); await store.saveCrmRecord(latest, { ...latest.data, priority: 'Düşük' }, 'Other'); assert.equal((await send(batch)).status, 409);
   canIncoming = false; assert.equal((await get('?incoming=1')).status, 403); canIncoming = true;
   await ok({ action: 'matchReply', companyId: company.id, sourceId: 45 }); await ok({ action: 'matchReply', companyId: company.id, sourceId: 45 });
   data = await (await get()).json(); assert.equal(data.stats[company.id].replies, 1); assert.equal((await (await get('?incoming=1')).json()).incoming.length, 0);
   const currentCompany = await store.findCrmRecord(company.id); await ok({ action: 'status', companyId: company.id, version: currentCompany.version, status: 'Telefon / ziyaret' }); assert.equal((await post({ action: 'status', companyId: company.id, version: currentCompany.version, status: 'Olumsuz' })).status, 409);
+  const proxyResult = await route.POST(new Request('http://127.0.0.1:3000/api/crm/sales', {method:'POST',headers:{Origin:'https://lab.uniqueanalyse.com','x-forwarded-host':'lab.uniqueanalyse.com','x-forwarded-proto':'https'},body:JSON.stringify({action:'generate',companyId:company.id,instruction:''})}));
+  assert.equal(proxyResult.status,200,'production reverse proxy must accept the real browser origin');
+  const custom = (await ok({action:'review',id:randomUUID(),companyId:company.id,subject:'Custom recipients',body:'Merhaba',to:'new-contact@external.test',cc:['extra@external.test']})).batch;
+  assert.deepEqual(custom.data.recipients.map(r=>r.email),['new-contact@external.test','extra@external.test','oguzhan@uniqueanalyse.com']);
+  const stored = await store.findCrmRecord(custom.data.recipients[0].mailId); assert.equal(stored.data.editableRecipients,true);
+  assert.equal((await send(custom)).status,200); assert.deepEqual(recipients.at(-1).envelope.to,['new-contact@external.test','extra@external.test','oguzhan@uniqueanalyse.com']);
+  assert.equal((await store.findCrmRecord(company.id)).data.email,'ayse@example.test','edited mail addresses must not mutate company contacts');
+  const origin = require('../lib/crmOrigin.ts');
+  assert.equal(origin.isCrmSameOrigin(new Request('http://localhost:3000',{headers:{Origin:'https://evil.test','x-forwarded-host':'evil.test'}})),false);
+  assert.equal(origin.isCrmSameOrigin(new Request('http://localhost:3000',{headers:{Origin:'https://lab.uniqueanalyse.com','Sec-Fetch-Site':'cross-site'}})),false);
   const templates = [ {id:'general',data:{name:'Genel',subject:'Hizmetler',body:'Merhaba'}}, {id:'cosmetics',data:{name:'Kozmetik',subject:'Stabilite',body:'Kozmetik analizleri'}} ];
   assert.equal(sales.recommendSalesTemplate(templates, company.data).id, 'cosmetics');
   const signature = '<div>Oğuzhan EKER Managing Director www.uniqueanalyse.com</div>';
   assert.equal(email.appendCrmSignature(signature, signature), signature);
   assert(email.appendCrmSignature('<p>Merhaba</p>', signature).includes('Managing Director'));
+  const busraSignature = require('../lib/crmBusraSignature.ts').crmBusraSignatureHtml('data:image/png;base64,aGVsbG8=');
+  assert.equal(email.appendCrmSignature(busraSignature,busraSignature),busraSignature);
+  const oldSignature = require('../lib/uniqueMailSignature.ts').uniqueMailSignatureHtml('old-logo');
+  const replaced = email.appendCrmSignature('<p>Mesaj korunmalı</p>'+oldSignature,busraSignature);
+  assert(replaced.includes('Mesaj korunmalı')); assert(replaced.includes('Büşra Albayrak')); assert(!replaced.includes('Managing Director'));
   console.log('PASS AI sales: company fields, permissions/origin, durable idempotent notes/drafts, scoped AI context, review without send, primary + CC grouping, shared signature, concurrency/replay safety, changed draft/company blocking, uncertain SMTP preservation, counts/touches, reply deduplication and status conflict. Fake AI/SMTP/database only.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

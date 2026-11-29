@@ -4,7 +4,8 @@ import type { CrmCompany, CrmMail, CrmRecord, CrmTemplate } from "@/lib/crmRules
 export type CrmNote = { name: string; companyId: string; text: string; type: "Not" | "Telefon" | "Ziyaret" | "Durum"; at: string; by: string };
 export type CrmReply = { name: string; companyId: string; sourceId: string; from: string; subject: string; text: string; receivedAt: string; matchedBy: string };
 export type CrmOutreach = {
-  name: string; companyId: string; companyVersion: number; subject: string; body: string; format?: "text" | "html"; primaryTo?: string; deliveryMode?: "cc"; previewHtml?: string;
+  editableRecipients?: boolean; draftCc?: string[];
+  name: string; companyId: string; companyVersion: number; subject: string; body: string; format?: "text" | "html"; primaryTo?: string; deliveryMode?: "cc"; previewHtml?: string; previewSubject?: string;
   state: "Taslak" | "Hazırlanıyor" | "İncelenecek" | "Gönderiliyor" | "Tamamlandı";
   recipients: { email: string; name: string; role: string; mailId: string; mailVersion: number }[];
   results: { mailId: string; state: string; error: string }[];

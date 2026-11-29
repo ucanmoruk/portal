@@ -110,3 +110,27 @@ iletime izin vermesi gerekir. Aynı ortak Oğuzhan Eker imzası ve yerel logo
 CID eki olarak kullanılır. Şablonda aynı imza varsa ikinci kez eklenmez.
 Önceden hazırlanmış ayrı alıcılı kontroller yeni modele otomatik çevrilmez;
 yeni gönderim kontrolü hazırlanmalıdır.
+
+## 29 Kasım: boş taslak, düzenlenebilir alıcılar ve Büşra göndereni
+
+Mail alanı ve Yeni taslak boş açılır. Şablon seçimi isteğe bağlıdır. Akış
+Alıcıları düzenle → Mesajı hazırla → Kontrol et ve gönder adımlarındadır.
+Firma adresleri başlangıçta doldurulur; ana alıcı ve ek CC adresleri o gönderim
+özelinde eklenebilir/değiştirilebilir/silinebilir. Firma kaydı değiştirilmez.
+`oguzhan@uniqueanalyse.com` CC'ye sunucuda eklenir, yinelenen adresler tekilleştirilir.
+Gönderen/yanıt adresi `Büşra Albayrak <busra@uniqueanalyse.com>`, CRM imzası
+Büşra Albayrak ve +90 (540) 886 16 27 olur. Diğer modüllerin imzaları korunur.
+Önizleme ve gönderim aynı saklanan HTML'i kullanır. Eski Oğuzhan imzası bulunan
+standart şablonlarda gövde korunarak CRM imzası değiştirilir.
+
+AI yapılandırmasında ilk kaynak CRM Agent'ın da kullandığı `crmAiConfig()` ve
+mevcut `.env` değişkenleridir. Kayıtlı CRM ayarları yalnız bu bağlantı yoksa
+fallback olur. Tarayıcının `https://lab.uniqueanalyse.com` Origin'i, cPanel'in
+Next.js'e iç http URL vermesi halinde de kabul edilir. Rastgele forwarded-host
+Origin'i güvenilir yapmaz; cross-site istekler reddedilir. Aynı kontrol CRM
+firma, taslak, gönderim ve AI ayar endpoint'lerinde uygulanır.
+
+Düzenlenebilir alıcılar yalnız sunucuda kaydedilmiş gönderim snapshot'ına bağlı
+mail taslaklarında kullanılabilir. Diğer birebir taslakların firmaya kayıtlı
+alıcı kontrolü korunur. Son onaydaki alıcı/sürüm/CC doğrulaması, ret kontrolleri
+ve yinelenen/sonucu belirsiz gönderim koruması geçerlidir.

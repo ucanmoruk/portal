@@ -1,3 +1,4 @@
+import { isCrmSameOrigin } from "@/lib/crmOrigin";
 import { z } from "zod";
 import { getPortalUser } from "@/lib/portalYetki";
 import { getAllSettings, setSettings } from "@/lib/settings";
@@ -18,7 +19,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await getPortalUser();
   if (!user?.isAdmin) return Response.json({ error: "Yönetici yetkisi gerekir." }, { status: user ? 403 : 401 });
-  if (request.headers.get("origin") && request.headers.get("origin") !== new URL(request.url).origin) return Response.json({ error: "Geçersiz kaynak." }, { status: 403 });
+  if (!isCrmSameOrigin(request)) return Response.json({ error: "Geçersiz kaynak." }, { status: 403 });
   try {
     const raw = await request.text();
     if (raw.length > 6000) return Response.json({ error: "İstek çok büyük." }, { status: 413 });
