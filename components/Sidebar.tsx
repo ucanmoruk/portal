@@ -61,6 +61,7 @@ const navGroups: NavGroup[] = [
     items: [
       { label: "Müşteri Listesi",  href: "/musteriler/musteri-listesi",  menuKey: "musteriler.musteri-listesi"  },
       { label: "Teklif Listesi",   href: "/musteriler/teklif-listesi",   menuKey: "musteriler.teklif-listesi"   },
+      { label: "Teklif - Analiz Listesi", href: "/musteriler/teklif-analiz-listesi", menuKey: "musteriler.teklif-analiz-listesi" },
       { label: "Proforma Listesi", href: "/musteriler/proforma-listesi", menuKey: "musteriler.proforma-listesi" },
       { label: "Fatura Takip",     href: "/musteriler/fatura-takip",     menuKey: "musteriler.fatura-takip"     },
       { label: "Analiz Talepleri", href: "/musteriler/analiz-talepleri", menuKey: "musteriler.analiz-talepleri" },
@@ -168,7 +169,6 @@ const navGroups: NavGroup[] = [
     items: [
       { label: "Numune Kabul", href: "/laboratuvar/root-kozmetik/numune-takip", menuKey: "laboratuvar.numune-takip" },
       { label: "Numune Takip", href: "/laboratuvar/root-kozmetik/numune-takip-lab", menuKey: "laboratuvar.numune-takip-lab" },
-      { label: "Sonuç Girişi", href: "/laboratuvar/root-kozmetik/sonuc-giris", menuKey: "laboratuvar.sonuc-giris" },
       { label: "Rapor Takip", href: "/laboratuvar/root-kozmetik/rapor-takip", menuKey: "laboratuvar.rapor-takip" },
       { label: "Analiz - Numune Listesi", href: "/laboratuvar/root-kozmetik/analiz-numune-listesi", menuKey: "laboratuvar.analiz-numune-listesi" },
       { label: "Teklif Listesi", href: "/laboratuvar/root-kozmetik/teklif-listesi", menuKey: "laboratuvar.root-kozmetik.teklif-listesi" },

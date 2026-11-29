@@ -45,6 +45,7 @@ export const MENU_TREE: MenuItem[] = [
       { key: "musteriler.musteri-listesi",  label: "Müşteri Listesi",   href: "/musteriler/musteri-listesi"  },
       { key: "musteriler.notlar",           label: "Notlar",            href: "/musteriler/notlar"           },
       { key: "musteriler.teklif-listesi",   label: "Teklif Listesi",    href: "/musteriler/teklif-listesi"   },
+      { key: "musteriler.teklif-analiz-listesi", label: "Teklif - Analiz Listesi", href: "/musteriler/teklif-analiz-listesi" },
       { key: "musteriler.proforma-listesi", label: "Proforma Listesi",  href: "/musteriler/proforma-listesi" },
       { key: "musteriler.analiz-talepleri", label: "Analiz Talepleri",  href: "/musteriler/analiz-talepleri" },
       { key: "musteriler.destek-talepleri", label: "Destek Talepleri",  href: "/musteriler/destek-talepleri" },
