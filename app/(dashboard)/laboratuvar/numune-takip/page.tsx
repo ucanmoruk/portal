@@ -2,6 +2,7 @@ import NumuneWorkspaceNotice from "@/components/NumuneWorkspaceNotice";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import NumuneKabulTable from "./NumuneKabulTable";
+import Link from "@/components/NumuneWorkspaceLink";
 import styles from "@/app/styles/table.module.css";
 
 export const metadata = { title: "Numune Kabul" };
@@ -19,6 +20,7 @@ export default async function NumuneKabulPage() {
             Laboratuvara kabul edilen numunelerin takibi ve yönetimi.
           </p>
         </div>
+        <Link href="/laboratuvar/numune-takip/mail-log" className={styles.addBtn}>Mail Gönderim Logları</Link>
       </div>
       <NumuneKabulTable />
     </div>

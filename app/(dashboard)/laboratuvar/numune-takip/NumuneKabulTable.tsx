@@ -9,6 +9,7 @@ import styles from "@/app/styles/table.module.css";
 import { printBarcodes, type BarcodeNumune } from "../yeni-numune/printBarcode";
 import EvrakDetayModal from "./EvrakDetayModal";
 import KabulMailModal from "./KabulMailModal";
+import BilgiGonderModal from "./BilgiGonderModal";
 import FirmaNotBilgiModal from "./FirmaNotBilgiModal";
 import offerStyles from "./invoiceOffers.module.css";
 
@@ -152,6 +153,7 @@ export default function NumuneKabulTable() {
 
   const [selectedIds, setSelectedIds]       = useState<Set<number>>(new Set());
   const [mailIds, setMailIds] = useState<number[] | null>(null);
+  const [bilgiEvrak, setBilgiEvrak] = useState<string | null>(null);
   const [printMenuEvrak, setPrintMenuEvrak] = useState<string | null>(null);
   const [invoiceGroup, setInvoiceGroup] = useState<EvrakGroup | null>(null);
   const [invoiceNkrIds, setInvoiceNkrIds] = useState<number[]>([]);
@@ -577,6 +579,7 @@ export default function NumuneKabulTable() {
             </>
           )}
           {mailIds && <KabulMailModal ids={mailIds} onClose={() => setMailIds(null)} />}
+          {bilgiEvrak && <BilgiGonderModal evrakNo={bilgiEvrak} onClose={() => setBilgiEvrak(null)} />}
         </div>
         <div className={styles.toolbarRight} style={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
           <button className={styles.addBtn}
@@ -663,7 +666,7 @@ export default function NumuneKabulTable() {
           <div style={{ width: 54,  fontSize: "0.7rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--color-text-tertiary)", textAlign: "center" }}>Numune</div>
           <div style={{ width: 132,  fontSize: "0.7rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--color-text-tertiary)", textAlign: "center" }}>Rapor Durumu</div>
           <div style={{ width: 118,  fontSize: "0.7rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--color-text-tertiary)", textAlign: "center" }}>Ödeme</div>
-          <div style={{ width: 70,  fontSize: "0.7rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--color-text-tertiary)", textAlign: "center" }}>İşlem</div>
+          <div style={{ width: 104,  fontSize: "0.7rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--color-text-tertiary)", textAlign: "center" }}>İşlem</div>
         </div>
 
         {/* Skeleton */}
@@ -813,7 +816,7 @@ export default function NumuneKabulTable() {
 
                 {/* Yazdır (seçili varsa) + Faturalandır */}
                 <div
-                  style={{ width: 70, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4, flexShrink: 0 }}
+                  style={{ width: 104, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4, flexShrink: 0 }}
                   onClick={e => e.stopPropagation()}
                 >
                   {isOpen && groupSelectedIds(group.numuneler).length > 0 && (
@@ -900,6 +903,18 @@ export default function NumuneKabulTable() {
                   >
                     <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13">
                       <path fillRule="evenodd" d="M4 4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4Zm0 2h12v8H4V6Zm3 5a1 1 0 0 1 1-1h4a1 1 0 1 1 0 2H8a1 1 0 0 1-1-1Zm1-3a1 1 0 0 0 0 2h2a1 1 0 0 0 0-2H8Z" clipRule="evenodd" />
+                    </svg>
+                  </button>
+                  <button
+                    className={styles.editBtn}
+                    aria-label={`Evrak ${group.evrakNo} için bilgi gönder`}
+                    title="Bilgi gönder (numune kabul bilgi maili)"
+                    onClick={() => setBilgiEvrak(group.evrakNo)}
+                    style={{ color: "#7a3ff2", border: "1px solid #7a3ff240" }}
+                  >
+                    <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13" aria-hidden="true">
+                      <path d="M3 4a2 2 0 0 0-2 2v.217l9 4.5 9-4.5V6a2 2 0 0 0-2-2H3Z" />
+                      <path d="m19 8.383-8.553 4.277a1 1 0 0 1-.894 0L1 8.383V14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.383Z" />
                     </svg>
                   </button>
                   {/* Eşleştirmeler / Detay popup — Teklif veya Dosya eşlenmişse yeşil, aksi mavi */}
