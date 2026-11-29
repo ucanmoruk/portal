@@ -1,5 +1,7 @@
 "use client";
 import { useNumuneWorkspace } from "@/lib/numuneWorkspaceClient";
+import NumuneFotoGrid from "@/components/NumuneFotoGrid";
+import { addFotoFiles, emptyFotoState, syncFotolar, type FotoState } from "@/lib/numuneFotoClient";
 import { workspaceFetch } from "@/lib/numuneWorkspaceClient";
 
 
@@ -44,8 +46,7 @@ interface NumuneCard {
   UGDTip_ID: number | null;
   Hedef_Grup: string;
   hizmetler: HizmetRow[];
-  FotoFile: File | null;
-  FotoPreview: string;
+  Fotolar: FotoState;
   open: boolean;
   saving: boolean;
   saved: boolean;
@@ -81,8 +82,7 @@ function emptyCard(partial: Partial<NumuneCard> = {}): NumuneCard {
     UGDTip_ID: null,
     Hedef_Grup: "Yetişkinler",
     hizmetler: [],
-    FotoFile: null,
-    FotoPreview: "",
+    Fotolar: emptyFotoState(),
     open: true,
     saving: false,
     saved: false,
@@ -622,17 +622,16 @@ export default function YeniNumuneClient() {
       const newSavedId = card.savedId ?? (data.id as number);
       setEvrak(current => ({ ...current, Evrak_No: assignedEvrakNo }));
       setEvrakSaved(true);
-      if (card.FotoFile) {
-        const photoData = new FormData();
-        photoData.append("file", card.FotoFile);
-        const photoRes = await workspaceFetch(`/api/numune-form/${newSavedId}/foto`, { method: "POST", body: photoData });
-        const photoJson = await photoRes.json().catch(() => ({}));
-        if (!photoRes.ok) {
+      let fotolar = card.Fotolar;
+      if (fotolar.removed.length || fotolar.items.some(i => i.file)) {
+        try {
+          fotolar = await syncFotolar(newSavedId, fotolar);
+        } catch (photoError) {
           patchCard(card.cardId, { saving: false, saved: true, savedId: newSavedId, open: true, RaporNo: assignedRaporNo });
-          throw new Error(photoJson.error || "Numune kaydedildi ancak fotoğraf yüklenemedi. Tekrar kaydedebilirsiniz.");
+          throw new Error(`Numune kaydedildi ancak fotoğraflar yüklenemedi: ${photoError instanceof Error ? photoError.message : "Hata"}. Tekrar kaydedebilirsiniz.`);
         }
       }
-      patchCard(card.cardId, { saving: false, saved: true, savedId: newSavedId, open: false, RaporNo: assignedRaporNo, FotoFile: null });
+      patchCard(card.cardId, { saving: false, saved: true, savedId: newSavedId, open: false, RaporNo: assignedRaporNo, Fotolar: fotolar });
     } catch (e: any) {
       patchCard(card.cardId, { saving: false, error: e.message || "Hata" });
     }
@@ -766,7 +765,8 @@ export default function YeniNumuneClient() {
       {cameraCardId && (
         <CameraCapture
           onCapture={(file, preview) => {
-            patchCard(cameraCardId, { FotoFile: file, FotoPreview: preview });
+            const current = numuneler.find(c => c.cardId === cameraCardId);
+            if (current) patchCard(cameraCardId, { Fotolar: addFotoFiles(current.Fotolar, [{ file, preview }]).state });
             setCameraCardId(null);
           }}
           onClose={() => setCameraCardId(null)}
@@ -882,45 +882,8 @@ export default function YeniNumuneClient() {
 
                 {/* Ürün fotoğrafı */}
                 <div style={{ borderTop: "1px solid var(--color-border-light)", paddingTop: 12 }}>
-                  <div style={{ fontSize: "0.75rem", fontWeight: 650, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--color-text-secondary)", marginBottom: 8 }}>Ürün Fotoğrafı</div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      id={`foto-${card.cardId}`}
-                      style={{ display: "none" }}
-                      onChange={e => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        patchCard(card.cardId, { FotoFile: file, FotoPreview: URL.createObjectURL(file) });
-                        e.target.value = "";
-                      }}
-                    />
-                    <button type="button"
-                      style={{ padding: "5px 12px", fontSize: "0.8rem", border: "1px solid var(--color-border)", borderRadius: 8, background: "var(--color-surface)", color: "var(--color-text-primary)", cursor: "pointer" }}
-                      onClick={() => document.getElementById(`foto-${card.cardId}`)?.click()}
-                    >
-                      Dosyadan seç
-                    </button>
-                    <button type="button"
-                      style={{ padding: "5px 12px", fontSize: "0.8rem", border: "1px solid var(--color-border)", borderRadius: 8, background: "var(--color-surface)", color: "var(--color-text-primary)", cursor: "pointer", display: "flex", alignItems: "center", gap: 5 }}
-                      onClick={() => setCameraCardId(card.cardId)}
-                    >
-                      <svg viewBox="0 0 20 20" fill="currentColor" width="13" height="13">
-                        <path fillRule="evenodd" d="M1 8a2 2 0 0 1 2-2h.93a2 2 0 0 0 1.664-.89l.812-1.22A2 2 0 0 1 8.07 3h3.86a2 2 0 0 1 1.664.89l.812 1.22A2 2 0 0 0 16.07 6H17a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8Zm13.5 3a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM10 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" clipRule="evenodd" />
-                      </svg>
-                      Kameradan çek
-                    </button>
-                    {card.FotoPreview && (
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", background: "var(--color-surface-2)", border: "1px solid var(--color-border-light)", borderRadius: 8 }}>
-                        <img src={card.FotoPreview} alt="Önizleme" style={{ width: 60, height: 60, objectFit: "cover", borderRadius: 6 }} />
-                        <button type="button"
-                          style={{ background: "none", border: "none", cursor: "pointer", color: "var(--color-danger, #ff3b30)", fontSize: "0.8rem" }}
-                          onClick={() => patchCard(card.cardId, { FotoFile: null, FotoPreview: "" })}
-                        >Kaldır</button>
-                      </div>
-                    )}
-                  </div>
+                  <div style={{ fontSize: "0.75rem", fontWeight: 650, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--color-text-secondary)", marginBottom: 8 }}>Ürün Fotoğrafı <span style={{ textTransform: "none", fontWeight: 500 }}>(en fazla 5)</span></div>
+                  <NumuneFotoGrid compact inputId={`foto-${card.cardId}`} state={card.Fotolar} onChange={Fotolar => patchCard(card.cardId, { Fotolar })} onCamera={() => setCameraCardId(card.cardId)} />
                 </div>
 
                 {/* Hizmetler */}

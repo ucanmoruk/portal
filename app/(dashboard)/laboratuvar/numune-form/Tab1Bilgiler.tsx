@@ -6,6 +6,8 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import styles from "@/app/styles/table.module.css";
 import t1 from "./Tab1Bilgiler.module.css";
 import type { NkrFormData, LookupData } from "./numuneFormTypes";
+import NumuneFotoGrid from "@/components/NumuneFotoGrid";
+import { addFotoFiles } from "@/lib/numuneFotoClient";
 
 interface Props {
   form: NkrFormData;
@@ -237,19 +239,12 @@ const DILLER   = ["Türkçe", "İngilizce", "Hem Türkçe Hem İngilizce"];
 
 export default function Tab1Bilgiler({ form, onChange, lookup, loadingNos }: Props) {
   const { groups: GRUPLAR } = useNumuneWorkspace();
-  const fileRef         = useRef<HTMLInputElement>(null);
   const [webcam, setWC] = useState(false);
 
   const handleGrup = (val: string) => onChange({ Grup: val, Tur: "" });
   const turler = form.Grup
     ? lookup.grupTurleri.filter(g => g.Grup === form.Grup).map(g => g.Tur)
     : [];
-
-  const handleFotoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    onChange({ FotoFile: file, FotoPreview: URL.createObjectURL(file) });
-  };
 
   const handleWebcapture = (dataUrl: string) => {
     setWC(false);
@@ -260,7 +255,7 @@ export default function Tab1Bilgiler({ form, onChange, lookup, loadingNos }: Pro
     const u8 = new Uint8Array(n);
     while (n--) u8[n] = bstr.charCodeAt(n);
     const file = new File([u8], "webcam.jpg", { type: mime });
-    onChange({ FotoFile: file, FotoPreview: dataUrl });
+    onChange({ Fotolar: addFotoFiles(form.Fotolar, [{ file, preview: dataUrl }]).state });
   };
 
   const sel = { width: "100%" as const };
@@ -417,27 +412,8 @@ export default function Tab1Bilgiler({ form, onChange, lookup, loadingNos }: Pro
         </div>
       </Card>
 
-      <Card title="Ürün fotoğrafı" hint="Dosya yükleyin veya kameradan çekin. Kayıt sırasında sunucuya aktarılır.">
-        <div className={t1.fotoRow}>
-          <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleFotoFile} />
-          <div className={t1.fotoActions}>
-            <button type="button" className={styles.cancelBtn} onClick={() => fileRef.current?.click()}>
-              Dosyadan seç
-            </button>
-            <button type="button" className={styles.cancelBtn} onClick={() => setWC(true)}>
-              Kameradan çek
-            </button>
-          </div>
-          {(form.FotoPreview || form.FotoPath) ? (
-            <div className={t1.fotoPreview}>
-              <img src={form.FotoPreview || form.FotoPath} alt="Ürün önizleme" />
-              <button type="button" className={styles.cancelBtn} style={{ color: "var(--color-danger)" }}
-                onClick={() => onChange({ FotoFile: null, FotoPreview: "", FotoPath: "" })}>
-                Kaldır
-              </button>
-            </div>
-          ) : null}
-        </div>
+      <Card title="Ürün fotoğrafı" hint="En fazla 5 fotoğraf; dosya yükleyin veya kameradan çekin. Kayıt sırasında sunucuya aktarılır.">
+        <NumuneFotoGrid state={form.Fotolar} onChange={Fotolar => onChange({ Fotolar })} onCamera={() => setWC(true)} />
       </Card>
 
       {webcam ? <WebcamModal onCapture={handleWebcapture} onClose={() => setWC(false)} /> : null}

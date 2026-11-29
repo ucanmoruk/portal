@@ -12,17 +12,9 @@ import Tab2Hizmetler from "./Tab2Hizmetler";
 import Tab4Gecmis from "./Tab4Gecmis";
 import type { LookupData, NkrFormData, HizmetRow } from "./numuneFormTypes";
 import { emptyForm, emptyRaporMetinleri } from "./numuneFormTypes";
+import { fotoItemsFromApi, syncFotolar } from "@/lib/numuneFotoClient";
 
 const TABS = ["Numune bilgileri", "Hizmetler", "Ürün geçmişi"] as const;
-
-async function uploadFoto(nkrId: number, file: File) {
-  const fd = new FormData();
-  fd.set("file", file);
-  const res = await workspaceFetch(`/api/numune-form/${nkrId}/foto`, { method: "POST", body: fd });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Foto yüklenemedi");
-  return data.path as string;
-}
 
 function dat(v: unknown): string {
   if (v == null || v === "") return "";
@@ -50,7 +42,7 @@ function passthroughText(v: string): string | null {
 function mapApiToForm(
   nkr: Record<string, unknown>,
   detay: Record<string, unknown> | null,
-  fotoPath: string | null,
+  fotolar: { sira: number; url: string }[] | null,
   raporMetinleri?: Record<string, string> | null,
 ): NkrFormData {
   return {
@@ -83,9 +75,7 @@ function mapApiToForm(
     UGDTip_Kategori: d(nkr.UGDTip_Kategori),
     UGDTip_ID: di(nkr.UGDTip_ID),
     Hedef_Grup: d(nkr.Hedef_Grup) || "Yetişkinler",
-    FotoFile: null,
-    FotoPreview: "",
-    FotoPath: fotoPath || "",
+    Fotolar: { items: fotoItemsFromApi(fotolar), removed: [] },
     RaporMetinleri: { ...emptyRaporMetinleri(), ...(raporMetinleri || {}) },
   };
 }
@@ -161,7 +151,7 @@ export default function NumuneFormClient({ recordId }: { recordId?: string }) {
           setLoadErr(data.error || "Kayıt bulunamadı");
           return;
         }
-        setForm(mapApiToForm(data.nkr, data.detay, data.fotoPath ?? null, data.raporMetinleri ?? null));
+        setForm(mapApiToForm(data.nkr, data.detay, data.fotolar ?? (data.fotoPath ? [{ sira: 1, url: data.fotoPath }] : null), data.raporMetinleri ?? null));
         setHizmetler(mapHizmetler(data.hizmetler || []));
         setEditLock(data.editLock || { locked: false, durum: null, raporFormati: null });
       })
@@ -261,9 +251,9 @@ export default function NumuneFormClient({ recordId }: { recordId?: string }) {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Güncellenemedi");
-        if (form.FotoFile) {
-          const pathStr = await uploadFoto(effectiveId!, form.FotoFile);
-          setForm(f => ({ ...f, FotoFile: null, FotoPreview: "", FotoPath: pathStr }));
+        if (form.Fotolar.removed.length || form.Fotolar.items.some(i => i.file)) {
+          const synced = await syncFotolar(effectiveId!, form.Fotolar);
+          setForm(f => ({ ...f, Fotolar: synced }));
         }
         router.refresh();
         // Yeni kayıt akışında (URL'deki ID değil, createdId varsa) PUT sonrası "ekle?" sor
@@ -309,8 +299,9 @@ export default function NumuneFormClient({ recordId }: { recordId?: string }) {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Kaydedilemedi");
         const newId = data.id as number;
-        if (form.FotoFile) {
-          await uploadFoto(newId, form.FotoFile);
+        if (form.Fotolar.removed.length || form.Fotolar.items.some(i => i.file)) {
+          const synced = await syncFotolar(newId, form.Fotolar);
+          setForm(f => ({ ...f, Fotolar: synced }));
         }
         // Numune bilgileri kaydedildi; URL'yi güncelle ve Hizmetler sekmesine geç
         setCreatedId(newId);

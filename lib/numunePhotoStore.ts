@@ -30,3 +30,10 @@ export async function saveNumunePhoto(id: number, data: Buffer, mime: string) {
     await saveNumunePhoto(id,data,mime);
   }
 }
+export async function deleteNumunePhoto(id: number) {
+  if (await isNeonMigrated()) {
+    await migrationMysqlPool().query("DELETE FROM ng_public_NumuneFotoBlob WHERE RaporID=?", [id]);
+    return;
+  }
+  await source().query('DELETE FROM "NumuneFotoBlob" WHERE "RaporID"=$1', [id]);
+}

@@ -1,3 +1,4 @@
+import { emptyFotoState, type FotoState } from "@/lib/numuneFotoClient";
 export interface GrupTur {
   Grup: string;
   Tur: string;
@@ -53,9 +54,7 @@ export interface NkrFormData {
   UGDTip_Kategori: string;
   UGDTip_ID: number | null;
   Hedef_Grup: string;
-  FotoFile: File | null;
-  FotoPreview: string;
-  FotoPath: string;
+  Fotolar: FotoState;
   RaporMetinleri: Record<string, string>;
 }
 
@@ -140,9 +139,7 @@ export function emptyForm(): NkrFormData {
     UGDTip_Kategori: "",
     UGDTip_ID: null,
     Hedef_Grup: "Yetişkinler",
-    FotoFile: null,
-    FotoPreview: "",
-    FotoPath: "",
+    Fotolar: emptyFotoState(),
     RaporMetinleri: emptyRaporMetinleri(),
   };
 }

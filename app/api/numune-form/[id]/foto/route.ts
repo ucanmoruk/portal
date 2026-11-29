@@ -6,6 +6,7 @@ import { ensureNumunePhotoStore, readNumunePhoto, saveNumunePhoto } from "@/lib/
 import { isNeonMigrated } from "@/lib/neonMigrationState";
 import { isNumuneFtpConfigured, uploadNumuneFotoToFtp } from "@/lib/numuneFotoUpload";
 import { getNkrEditLock } from "@/lib/nkrEditLock";
+import { saveNumuneFotoEk, validFotoSira } from "@/lib/numuneFotoEk";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const usesBlobStore = async () => await isNeonMigrated() || Boolean(process.env.UGD_POSTGRESS_URL || process.env.UGD_POSTGRES_URL);
@@ -112,7 +113,16 @@ export async function POST(
       return Response.json({ error: "Dosya çok büyük (en fazla 8 MB)" }, { status: 400 });
     }
 
+    const siraRaw = formData.get("sira");
+    const sira = siraRaw == null || siraRaw === "" ? 1 : Number(siraRaw);
+    if (!validFotoSira(sira)) return Response.json({ error: "Geçersiz fotoğraf sırası (1–5)." }, { status: 400 });
+
     const buf = Buffer.from(await file.arrayBuffer());
+    if (sira > 1) {
+      const mime = typeof (file as File).type === "string" && (file as File).type.startsWith("image/") ? (file as File).type : "image/jpeg";
+      await saveNumuneFotoEk(nkrId, sira, buf, mime);
+      return Response.json({ path: `/api/numune-form/${nkrId}/foto/${sira}`, sira });
+    }
     const origName =
       typeof (file as File).name === "string" && (file as File).name
         ? (file as File).name
@@ -178,7 +188,7 @@ export async function POST(
       }
     }
 
-    return Response.json({ path: rel });
+    return Response.json({ path: rel, sira: 1 });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Kaydedilemedi";
     return Response.json({ error: msg }, { status: 500 });

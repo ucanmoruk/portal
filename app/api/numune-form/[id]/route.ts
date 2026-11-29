@@ -9,6 +9,16 @@ import { ensureDisRaporKodlari } from "@/lib/disKodAllocation";
 import { getNkrEditLock } from "@/lib/nkrEditLock";
 import { syncNkrCommercialReferences } from "@/lib/nkrCommercialReferenceSync";
 import { getPortalUser } from "@/lib/portalYetki";
+import { listNumuneFotoEk } from "@/lib/numuneFotoEk";
+
+/** Mevcut ürün fotoğrafları: 1. sıra eski Fotograf kaydı, 2–5. sıralar NumuneFotoEk. */
+async function listFotolar(nkrId: number, hasFirst: boolean, firstPath?: string | null) {
+  const extra = await listNumuneFotoEk(nkrId).catch(() => [] as number[]);
+  return [
+    ...(hasFirst ? [{ sira: 1, url: firstPath || `/api/numune-form/${nkrId}/foto` }] : []),
+    ...extra.filter(n => n > 1).map(n => ({ sira: n, url: `/api/numune-form/${nkrId}/foto/${n}` })),
+  ];
+}
 
 // Onaylı raporda yalnız ticari evrak referansı değiştirilebilir; içerik kilidi korunur.
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -170,6 +180,7 @@ export async function GET(
       hizmetler: hizmetlerRes.recordset,
       formul:    formulRes.recordset,
       fotoPath:  fotoRes.recordset[0]?.Path || null,
+      fotolar:   await listFotolar(nkrId, fotoRes.recordset.length > 0, fotoRes.recordset[0]?.Path),
       raporMetinleri,
       editLock,
     });
