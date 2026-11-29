@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import styles from "@/app/styles/table.module.css";
 import { baseReportFormat, expandReportFormats, type ReportLanguageChoice } from "@/lib/raporFormatLanguage";
 import RaporNotBilgiModal, { type RaporNotTarget } from "./RaporNotBilgiModal";
+import PortalMailPopup from "./PortalMailPopup";
 
 const upperTr = (value?: string | null) => value ? value.toLocaleUpperCase("tr-TR") : "";
 const normalizeReportFormat = (format: string) => String(format || "")
@@ -224,6 +225,7 @@ export default function OnayliRaporTable() {
   const [error, setError]     = useState("");
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
   const [publishingKey, setPublishingKey] = useState<string | null>(null);
+  const [portalMailIds, setPortalMailIds] = useState<number[] | null>(null);
   const [noteTarget, setNoteTarget] = useState<RaporNotTarget | null>(null);
 
   // Çoklu seçim — key = `${NkrID}__${RaporFormati}`
@@ -375,6 +377,7 @@ export default function OnayliRaporTable() {
             }
           : r
       ));
+      setPortalMailIds([row.NkrID]);
     } catch (e: any) {
       setError(e.message || "Portala gönderilemedi");
     } finally {
@@ -548,6 +551,7 @@ export default function OnayliRaporTable() {
     setError("");
     setBulkProgress({ done: 0, total: targets.length });
     const basarisiz: string[] = [];
+    const yayinlananlar = new Set<number>();
     try {
       for (let i = 0; i < targets.length; i++) {
         const t = targets[i];
@@ -557,6 +561,7 @@ export default function OnayliRaporTable() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ format: t.raporFormati }),
           });
+          yayinlananlar.add(t.nkrId);
           // Satırı yerinde güncelle
           const baseFormat = t.row?.RaporFormati ?? baseReportFormat(t.raporFormati);
           const sentEn = isEnglishFormat(t.raporFormati);
@@ -581,6 +586,7 @@ export default function OnayliRaporTable() {
         setError(`${basarisiz.length}/${targets.length} gönderilemedi:\n${basarisiz.slice(0, 5).join("\n")}`);
       }
       fetchData(page, search, limit, year, durum, raporTuru, { clearFirst: false });
+      if (yayinlananlar.size > 0) setPortalMailIds([...yayinlananlar]);
     } finally {
       setBulkBusy(null);
       setBulkProgress(null);
@@ -1440,6 +1446,7 @@ export default function OnayliRaporTable() {
       {noteTarget && (
         <RaporNotBilgiModal target={noteTarget} onClose={() => setNoteTarget(null)} />
       )}
+      {portalMailIds && <PortalMailPopup nkrIds={portalMailIds} onClose={() => setPortalMailIds(null)} />}
     </>
   );
 }
