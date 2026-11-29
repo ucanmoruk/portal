@@ -4,3 +4,61 @@
 .heading h1{font-size:23px;letter-spacing:-.6px}.stat{padding:14px;border-radius:10px}.stat strong{font-size:23px}.dialogHeader{padding:18px 22px}.dialogBody{padding:20px 22px;gap:16px}.dialogHeader h2{font-size:18px}.fields{gap:12px}.card{padding:14px;gap:10px}.composer{gap:12px}.aiBox{padding:12px}.aiBox summary{cursor:pointer;font-size:12px;color:var(--color-text-secondary)}
 
 .mailSteps{display:flex;list-style:none;padding:0;margin:0;gap:20px;flex-wrap:wrap;color:var(--color-text-secondary);font-size:12px}.mailSteps li:last-child{color:var(--color-accent)}.mailSection{display:grid;gap:12px;padding:18px 0;border-top:1px solid var(--color-border-light)}.mailSection header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.mailSection h3{margin:0;font-size:14px}.mailSection p{margin:0}.mailSection>.badge{justify-self:start}.optionalMail{font-size:12px}.optionalMail summary{cursor:pointer;color:var(--color-text-secondary);padding:6px 0}.optionalMail[open]{display:grid;gap:10px;padding-bottom:8px}
+
+/* A quiet workspace: clear sections, a distinct writing surface and one primary action. */
+.dialog{border-radius:16px;border-color:var(--color-border-light);background:var(--color-surface-2,#f5f5f7)}
+.dialogHeader{padding:20px 26px;background:var(--color-surface);border-bottom:1px solid var(--color-border-light)}
+.dialogHeader .eyebrow{font-size:10px;letter-spacing:1.2px;color:var(--color-text-secondary)}
+.dialogHeader h2{font-size:20px;margin:5px 0;font-weight:650}
+.dialogBody{padding:20px 26px 26px;gap:20px}
+.dialogTabs{gap:4px;padding:4px;border:1px solid var(--color-border-light);background:var(--color-surface);border-radius:11px;justify-self:start}
+.dialogTabs .button{border-color:transparent;background:transparent;padding:8px 12px;font-size:12px;color:var(--color-text-secondary)}
+.dialogTabs button[aria-pressed=true]{background:var(--color-surface-2,#f5f5f7);border-color:var(--color-border-light);color:var(--color-text-primary);box-shadow:0 1px 3px #00000006}
+.composer{gap:18px}
+.composeHeading{display:flex;justify-content:space-between;gap:14px;align-items:center}
+.composeTitle{display:flex;align-items:center;gap:12px;min-width:0}
+.composeTitle h3{font-size:18px;font-weight:650;letter-spacing:-.4px;margin:0 0 4px}
+.composeTitle p{margin:0;color:var(--color-text-secondary);font-size:12px;line-height:1.6}
+.composeIcon{display:grid;place-items:center;width:42px;height:42px;flex:none;background:var(--color-surface);border:1px solid var(--color-border-light);border-radius:12px;color:var(--color-accent)}
+.mailSteps{gap:0;display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--color-border-light);border-radius:11px;background:var(--color-surface);padding:12px 18px;font-size:11px}
+.mailSteps li{display:flex;align-items:center;gap:8px;color:var(--color-text-secondary);justify-content:center;position:relative}
+.mailSteps li+li{border-left:1px solid var(--color-border-light)}
+.mailSteps li>span{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--color-surface-2,#f5f5f7);color:var(--color-text-secondary);font-size:10px;font-weight:650}
+.mailSteps li[data-active=true]{color:var(--color-text-primary);font-weight:600}
+.mailSteps li[data-active=true]>span{color:var(--color-accent);background:color-mix(in srgb,var(--color-accent) 9%,var(--color-surface))}
+.mailSection{padding:20px;border:1px solid var(--color-border-light);border-radius:13px;background:var(--color-surface);gap:16px;box-shadow:0 2px 6px #00000002}
+.mailSection header h3{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650}
+.mailSection header h3 svg{color:var(--color-text-secondary)}
+.sectionHint{font-size:11px;color:var(--color-text-secondary)}
+.senderIdentity{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--color-surface-2,#f5f5f7);border-radius:9px}
+.senderAvatar{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-size:10px;font-weight:650;background:var(--color-surface);border:1px solid var(--color-border-light);color:var(--color-text-secondary)}
+.senderIdentity>div{display:grid;gap:3px;min-width:0}
+.senderIdentity strong{font-size:12px;font-weight:600}.senderIdentity>div>span{font-size:11px;color:var(--color-text-secondary);overflow-wrap:anywhere}
+.senderLabel{font-size:10px;color:var(--color-text-secondary);margin-left:auto}
+.fixedCc{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--color-text-secondary);font-size:11px}.fixedCc svg{color:var(--color-accent)}.fixedCc>span:last-child{color:var(--color-text-tertiary,var(--color-text-secondary));margin-left:auto}
+.composer input,.composer textarea,.composer select{transition:border-color .15s,box-shadow .15s}
+.composer input:focus,.composer textarea:focus,.composer select:focus{border-color:var(--color-accent);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--color-accent) 9%,transparent)}
+.optionalMail{border:1px solid var(--color-border-light);border-radius:8px;background:var(--color-surface-2,#f5f5f7);padding:7px 12px}
+.optionalMail summary{padding:3px 0;font-size:11px}.optionalMail[open]{padding:10px 12px}
+.signatureHint{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--color-text-secondary);line-height:1.7}.signatureHint svg{flex:none;color:var(--color-accent)}
+.composeFooter{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:16px;border-top:1px solid var(--color-border-light)}
+.composeFooter>.muted{font-size:11px}.composeFooter .primary{padding:10px 16px}
+.page .button:hover:not(:disabled),.dialog .button:hover:not(:disabled){border-color:var(--color-text-tertiary,var(--color-border));background:var(--color-surface-2,#f5f5f7)}
+.page .primary:hover:not(:disabled),.dialog .primary:hover:not(:disabled){filter:brightness(.95)}
+.table tbody tr:hover{background:var(--color-surface-2,#f5f5f7)}
+@media(max-width:700px){.dialogBody,.dialogHeader{padding:16px}.dialogTabs{justify-self:stretch;flex-wrap:nowrap;overflow-x:auto}.dialogTabs .button{white-space:nowrap;padding:8px 10px}.mailSection{padding:15px}.composeTitle h3{font-size:16px}.composeIcon{width:36px;height:36px}.composeHeading{align-items:flex-start}.composeHeading>.button{padding:8px;white-space:nowrap}.mailSteps{padding:10px 5px}.mailSteps li{font-size:10px;gap:5px}.senderLabel,.sectionHint{display:none}.fixedCc>span:last-child{margin-left:0}.composeFooter{align-items:stretch}.composeFooter>.actions{width:100%;justify-content:flex-end}}
+@media(prefers-reduced-motion:reduce){.composer input,.composer textarea,.composer select{transition:none}}
+
+/* Company profile and conversation history share the compose workspace. */
+.companyTags{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.companyTags .badge{background:var(--color-surface);border-color:var(--color-border-light)}
+.companyGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.detailCard,.noteForm,.noteHistory{padding:20px;background:var(--color-surface);border:1px solid var(--color-border-light);border-radius:13px;min-width:0}
+.detailCard{display:grid;gap:18px}.detailCard h3,.noteForm h3,.historyHeading h3{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;margin:0}.detailCard h3>svg,.noteForm h3>svg,.historyHeading>svg{color:var(--color-text-secondary)}
+.contactDetails{margin:0;display:grid;gap:0}.contactDetails>div{padding:13px 0;border-top:1px solid var(--color-border-light)}.contactDetails>div:first-child{padding-top:0;border-top:0}.contactDetails>div:last-child{padding-bottom:0}.contactDetails dt{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--color-text-secondary);margin-bottom:7px}.contactDetails dd{margin:0;padding-left:21px;white-space:pre-wrap;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.detailLink{font-size:12px;color:var(--color-accent);text-decoration:none;overflow-wrap:anywhere}.detailLink:hover{text-decoration:underline}
+.countBadge{display:inline-flex;align-items:center;justify-content:center;padding:4px 8px;font-size:10px;font-weight:500;border:1px solid var(--color-border-light);border-radius:20px;background:var(--color-surface-2,#f5f5f7);color:var(--color-text-secondary)}.detailCard h3 .countBadge{margin-left:auto}
+.contactList{display:grid;gap:0}.contactPerson{display:flex;gap:11px;align-items:flex-start;padding:15px 0;border-top:1px solid var(--color-border-light)}.contactPerson:first-child{padding-top:0;border-top:0}.contactPerson:last-child{padding-bottom:0}.personAvatar{width:34px;height:34px;border-radius:10px;background:var(--color-surface-2,#f5f5f7);color:var(--color-text-secondary);display:grid;place-items:center;flex:none;font-size:12px}.contactPerson>div{display:grid;gap:5px;min-width:0}.contactPerson strong{font-size:12px;font-weight:600}.contactPerson>div>span{font-size:11px;color:var(--color-text-secondary)}.contactLabel{font-size:10px;color:var(--color-text-secondary);margin-left:auto;white-space:nowrap}
+.detailFooter{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.detailFooter>.muted{font-size:11px}
+.notesWorkspace{display:grid;gap:20px}.noteForm{display:grid;gap:18px}.noteFormHeader{display:flex;justify-content:space-between;align-items:center;gap:12px}.noteFormHeader>label{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--color-text-secondary)}.noteFormHeader select{padding:7px 10px}.noteInput{display:grid;gap:8px;font-size:12px;color:var(--color-text-secondary)}.noteInput textarea{width:100%;box-sizing:border-box;min-height:110px;resize:vertical;padding:12px 14px;border:1px solid var(--color-border);border-radius:9px;background:var(--color-surface);color:var(--color-text-primary);font:inherit;font-size:13px;line-height:1.8}.noteInput textarea:focus{outline:2px solid var(--color-accent);outline-offset:2px}.noteForm .detailFooter{padding-top:14px;border-top:1px solid var(--color-border-light)}
+.historyHeading{display:flex;align-items:center;gap:8px;margin-bottom:20px}.noteEntry{position:relative;display:flex;gap:13px;padding-bottom:22px}.noteEntry:last-child{padding-bottom:0}.noteEntry:not(:last-child)::before{content:"";position:absolute;top:30px;bottom:0;left:15px;width:1px;background:var(--color-border-light)}.noteMarker{width:31px;height:31px;flex:none;border:1px solid var(--color-border-light);border-radius:50%;background:var(--color-surface-2,#f5f5f7);display:grid;place-items:center;color:var(--color-text-secondary)}.noteEntryBody{flex:1;min-width:0;padding-top:6px}.noteEntryBody header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.noteEntryBody strong{font-size:12px;font-weight:600}.noteEntryBody time,.noteAuthor{font-size:10px;color:var(--color-text-secondary)}.noteEntryBody p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.8;margin:10px 0}.sectionEmpty{display:grid;justify-items:center;gap:10px;text-align:center;padding:25px 12px;color:var(--color-text-secondary)}.sectionEmpty>svg{opacity:.6}.sectionEmpty strong{font-size:12px;font-weight:600;color:var(--color-text-primary)}.sectionEmpty span{font-size:12px;line-height:1.7;max-width:360px}
+@media(max-width:700px){.companyGrid{grid-template-columns:1fr}.detailCard,.noteForm,.noteHistory{padding:16px}.noteFormHeader{align-items:flex-start}.noteFormHeader>label{gap:6px}.contactLabel{display:none}.detailFooter>.actions{width:100%;justify-content:flex-end}.noteForm .detailFooter>button{margin-left:auto}}
