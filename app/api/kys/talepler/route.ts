@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
         search: sp.get("search") || "",
         durum: sp.get("durum") || "",
         tur: sp.get("tur") || "",
+        satinAlmaOnly: sp.get("satinAlma") === "1",
         odeme: sp.get("odeme") || "",
         seri: sp.get("seri") || "",
         page: Number(sp.get("page") || 1),

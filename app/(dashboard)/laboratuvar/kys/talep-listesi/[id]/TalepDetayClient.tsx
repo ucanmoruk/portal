@@ -10,10 +10,11 @@ import kys from "../../kys.module.css";
 import { canReturnKysRequest, REQUEST_TRANSITIONS } from "@/lib/kysRequestRules";
 import SupplierApprovalDialog, { type SupplierMailSelection } from "../SupplierApprovalDialog";
 import TalepEditModal from "../TalepEditModal";
+import OrderPurchaseMatch, { type PurchaseMatch } from "../OrderPurchaseMatch";
 
 type Birim = { id: number; ad: string };
 type SupplierMail = { ID:string;TedarikciAd:string;Alicilar:string;CcAlicilar?:string|null;Durum:string;Hata:string|null;CreatedAt:string;SentAt:string|null;AktifOnay:number;ZamanAsimi?:number;Asama?:string;BaslamaTarihi?:string|null };
-type Detail = { stokBirimMiktarlari?: Array<{ stokId: number; birimId: number; miktar: number }>; tedarikciMailleri?:SupplierMail[]; talep: any; kalemler: any[]; kabuller: any[]; belgeler?: any[]; satinAlmaYetkisi?: boolean };
+type Detail = { satinAlma?: PurchaseMatch | null; stokBirimMiktarlari?: Array<{ stokId: number; birimId: number; miktar: number }>; tedarikciMailleri?:SupplierMail[]; talep: any; kalemler: any[]; kabuller: any[]; belgeler?: any[]; satinAlmaYetkisi?: boolean };
 const today = () => new Date().toISOString().slice(0, 10);
 
 function dateFmt(value?: string | null) {
@@ -256,6 +257,7 @@ export default function TalepDetayClient({ id }: { id: number }) {
       </div>
 
       {mailNotice&&<p role="status" className={kys.muted}>{mailNotice}</p>}
+      {isOrder && detail.satinAlmaYetkisi && <OrderPurchaseMatch key={`${id}-${detail.satinAlma?.id ?? "none"}`} orderId={id} series={detail.talep.seri} purchase={detail.satinAlma ?? null} onSaved={() => fetchDetail(true)} />}
       <div className={styles.tableCard} style={{ padding: 16 }}>
         <div className={kys.detailGrid}>
           <div className={kys.detailItem}><div className={kys.detailLabel}>{["Spektrotek", "Root"].includes(detail.talep.seri) ? "Firma adı" : "Talep türü"}</div><div className={kys.detailValue}>{["Spektrotek", "Root"].includes(detail.talep.seri) ? detail.talep.firmaAdi : detail.talep.talepTuru}</div></div>

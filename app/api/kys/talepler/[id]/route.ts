@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { completeKysOrder, updateKysOrderBilling, editSpektrotekRequestNumber, editKysRequest, getKysRequestUnitBalances, getKysRequestDetail, updateKysRequestStatus } from "@/lib/kysStore";
 import { getPortalUser } from "@/lib/portalYetki";
+import { getKysOrderPurchase, linkKysOrderPurchase } from "@/lib/kysOrderPurchase";
 import {
   deleteKysRequest,
   getKysRequestFiles,
@@ -36,6 +37,7 @@ export async function GET(
       stokBirimMiktarlari: await getKysRequestUnitBalances(Number(id)),
       belgeler: await getKysRequestFiles(Number(id)),
       satinAlmaYetkisi,
+      satinAlma: satinAlmaYetkisi ? await getKysOrderPurchase(Number(id)) : null,
       tedarikciMailleri:await listSupplierMail(Number(id)),
     });
   } catch (e: unknown) {
@@ -64,6 +66,11 @@ export async function PATCH(
     if (!user.firmalar.includes(current.talep.seri))
       return Response.json({ error: "Bu firmanın talebini düzenleme yetkiniz yok." }, { status: 403 });
     const body = await request.json();
+    if (body.islem === "siparis-satin-alma") {
+      if (!user.can(PURCHASE_KEY)) return Response.json({ error: "Satın alma eşleştirme yetkiniz yok." }, { status: 403 });
+      await linkKysOrderPurchase(Number(id), body.satinAlmaId);
+      return Response.json({ ok: true });
+    }
     if (body.islem === "siparis-tamamla") {
       return Response.json(await completeKysOrder(Number(id), {
         kabulTarihi: body.kabulTarihi, hedefBirimId: body.hedefBirimId,

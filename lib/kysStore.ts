@@ -530,7 +530,7 @@ async function createKysSchema() {
     : "IF COL_LENGTH('KysTalep', 'Seri') IS NULL ALTER TABLE KysTalep ADD Seri NVARCHAR(20) NOT NULL DEFAULT 'Unique'");
   await pool.request().query("UPDATE KysTalep SET Seri='Spektrotek' WHERE TalepNo LIKE 'S%' AND Seri='Unique'");
 
-  for (const [name, mysqlType, sqlType] of [["SiparisFaturaID","INT","INT"],["SiparisFaturaNo","VARCHAR(100)","NVARCHAR(100)"],["SiparisFaturaTutari","DECIMAL(18,2)","DECIMAL(18,2)"],["SiparisVade","DATE","DATE"],["OdemeDurumu","VARCHAR(30)","NVARCHAR(30)"]]) await pool.request().query(hasMysqlConfig()
+  for (const [name, mysqlType, sqlType] of [["SatinAlmaTalepID","INT","INT"],["SiparisFaturaID","INT","INT"],["SiparisFaturaNo","VARCHAR(100)","NVARCHAR(100)"],["SiparisFaturaTutari","DECIMAL(18,2)","DECIMAL(18,2)"],["SiparisVade","DATE","DATE"],["OdemeDurumu","VARCHAR(30)","NVARCHAR(30)"]]) await pool.request().query(hasMysqlConfig()
     ? `ALTER TABLE KysTalep ADD COLUMN IF NOT EXISTS ${name} ${mysqlType} NULL`
     : `IF COL_LENGTH('KysTalep', '${name}') IS NULL ALTER TABLE KysTalep ADD ${name} ${sqlType} NULL`);
 
@@ -1110,7 +1110,7 @@ export async function listKysExpiry(params: { search?: string; days?: number; pa
   };
 }
 
-export async function listKysRequests(params: { search?: string; durum?: string; tur?: string; seri?: string; odeme?: string; page?: number; limit?: number; allowedFirmalar?: string[] }) {
+export async function listKysRequests(params: { search?: string; durum?: string; tur?: string; seri?: string; odeme?: string; page?: number; limit?: number; allowedFirmalar?: string[]; satinAlmaOnly?: boolean }) {
   await ensureKysSchema();
   await ensureKysRequestNumbers(await cosmoPool);
   const pool = await cosmoPool;
@@ -1132,6 +1132,7 @@ export async function listKysRequests(params: { search?: string; durum?: string;
   if (durum) where += " AND t.Durum = @durum";
   if (params.odeme) where += ` AND ${sonOdeme}=@odeme`;
   if (tur) where += " AND t.TalepTuru = @tur";
+  if (params.satinAlmaOnly) where += " AND t.TalepTuru <> N'Sipariş' AND t.Durum NOT IN (N'İptal', N'Silindi')";
   if (["Unique", "Spektrotek", "Root"].includes(params.seri || "")) where += ` AND t.Seri = '${params.seri}'`;
   const visibleSeries = ["Unique", "Spektrotek", "Root"].filter((firma) => params.allowedFirmalar?.includes(firma));
   if (params.allowedFirmalar && visibleSeries.length === 0) where += " AND 1 = 0";
@@ -1326,6 +1327,9 @@ export async function editKysRequest(id: number, input: KysRequestInput) {
     let requestNumber = current.TalepNo;
     if (spektrotek && current.TalepTuru && current.TalepTuru !== talepTuru) {
       if (current.SiparisFaturaID) throw new Error("Talep türünü değiştirmeden önce fatura bağlantısını kaldırın.");
+      if (current.SatinAlmaTalepID) throw new Error("Talep türünü değiştirmeden önce satın alma eşleştirmesini kaldırın.");
+      const linkedOrders = await pool.request().input("ID", id).query("SELECT ID FROM KysTalep WHERE SatinAlmaTalepID=@ID");
+      if (linkedOrders.recordset.length) throw new Error("Bu satın almaya bağlı siparişlerin eşleştirmelerini önce kaldırın.");
       requestNumber = await nextSpektrotekRequestNumber(pool, talepTuru, current.Seri || "Spektrotek");
     }
     await pool.request().input("ID", id).input("Tur", talepTuru)

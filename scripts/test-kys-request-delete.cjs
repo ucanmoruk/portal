@@ -19,6 +19,7 @@ function request(data, schema = false) {
     if (sql.startsWith("SELECT * FROM KysTalepKalem ")) return result(params.TalepID === 1 && data.item?.ID === params.ID ? [data.item] : []);
     if (sql.startsWith("SELECT * FROM KysStokKart ")) return result(data.stocks[params.ID] == null ? [] : [{ StokMiktari: data.stocks[params.ID] }]);
     if (sql.startsWith("UPDATE KysTalepKalem ")) { data.item.KabulMiktari = params.Q; return result(); }
+    if (sql.startsWith("UPDATE KysTalep SET SatinAlmaTalepID=NULL")) { data.purchaseLink = null; return result(); }
     if (sql.startsWith("UPDATE KysTalep SET")) { data.parent.Durum = data.item.KabulMiktari === 0 ? "Onaylandı" : "Kısmi Kabul"; return result(); }
     if (sql.startsWith("SELECT k.ID")) return result(data.accepted);
     if (sql.startsWith("SELECT StokMiktari FROM")) return result(data.stocks[params.ID] == null ? [] : [{ StokMiktari: data.stocks[params.ID] }]);
@@ -53,6 +54,7 @@ vm.runInNewContext(compiled, {
     if (name === "@/lib/db") return { cosmoPool: Promise.resolve(pool) };
     if (name === "@/lib/mysqlCompat") return { hasMysqlConfig: () => mysql };
     if (name === "@/lib/kysStore") return { ensureKysSchema: async () => {} };
+    if (name === "@/lib/kysSupplierMailPolicy") return { supplierEmails: () => [] };
     throw new Error(`Unexpected import: ${name}`);
   },
 });
@@ -71,8 +73,10 @@ async function rejectsUnchanged(pattern) {
 (async () => {
   for (mysql of [true, false]) {
     state = fixture(); activity.length = 0;
+    state.purchaseLink = 1;
     await remove(1, "test");
     assert.equal(state.parent, null);
+    assert.equal(state.purchaseLink, null);
     assert.deepEqual(state.stocks, { 4: 12, 5: 10 });
     assert.deepEqual(state.units, { "4:2": 7, "5:2": 12 });
     assert.deepEqual(state.deleted, ["KysTalepBelge", "KysStokSertifika", "KysStokHareket", "KysTalepKabul", "KysTalepKalem", "KysTalepDuzeltmeLog", "KysTalep"]);

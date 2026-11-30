@@ -284,6 +284,7 @@ export async function deleteKysRequest(id: number, userId: string) {
     }
     // Purchases are stored on acceptances. Remove their files/movements first.
     for (const statement of [
+      "UPDATE KysTalep SET SatinAlmaTalepID=NULL,UpdatedAt=GETDATE() WHERE SatinAlmaTalepID=@ID",
       "DELETE FROM KysTalepBelge WHERE TalepID=@ID",
       "DELETE FROM KysStokSertifika WHERE HareketID IN (SELECT HareketID FROM KysTalepKabul WHERE TalepID=@ID)",
       "DELETE FROM KysStokHareket WHERE ID IN (SELECT HareketID FROM KysTalepKabul WHERE TalepID=@ID)",
