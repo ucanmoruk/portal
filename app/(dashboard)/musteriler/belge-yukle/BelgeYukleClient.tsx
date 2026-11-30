@@ -112,7 +112,47 @@ function FirmaSelect({
 }
 
 // ── Ana bileşen ───────────────────────────────────────────────────────────────
-type Row = { file: File; raporNo: string; tur: string; numuneAdi: string; onayToken: string };
+type Urun = { ID: number; Ad: string; RaporNo: string; Barkod: string };
+
+function UrunSelect({ firmaId, value, disabled, onChange }: {
+  firmaId: number | undefined; value: Urun | null; disabled: boolean; onChange: (urun: Urun | null) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [options, setOptions] = useState<Urun[]>([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (!firmaId || disabled) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const response = await fetch(`/api/musteriler/belge-yukle/urunler?firmaId=${firmaId}&search=${encodeURIComponent(search)}`, { signal: controller.signal, cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Ürünler alınamadı.");
+        if (!controller.signal.aborted) setOptions(data.data);
+      } catch (cause) {
+        if (!controller.signal.aborted) { setOptions([]); setError(cause instanceof Error ? cause.message : "Ürünler alınamadı."); }
+      } finally { if (!controller.signal.aborted) setLoading(false); }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [firmaId, search, disabled]);
+  return <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: "0.82rem" }}>
+    <span>İlgili ürün (isteğe bağlı)</span>
+    {value ? <><strong>{value.Ad} · {value.RaporNo} · #{value.ID}</strong><button type="button" disabled={disabled} onClick={() => onChange(null)}>Eşleştirmeyi kaldır</button></> : <>
+      <input aria-label="Firma ürünlerinde ara" disabled={!firmaId || disabled} value={search} onChange={e => setSearch(e.target.value)} placeholder="Ürün adı, rapor no veya barkod ara" style={{ minWidth: 250 }} />
+      <select aria-label="Belgeyle eşleştirilecek ürün" disabled={!firmaId || disabled || loading} value="" onChange={e => onChange(options.find(p => Number(p.ID) === Number(e.target.value)) ?? null)} style={{ maxWidth: "100%", flex: "1 1 280px" }}>
+        <option value="">{!firmaId ? "Önce firma seçin" : loading ? "Ürünler aranıyor…" : options.length ? "Ürün seçin (en güncel 50 sonuç)" : "Ürün bulunamadı"}</option>
+        {options.map(p => <option key={p.ID} value={p.ID}>{p.Ad} · {p.RaporNo} · {p.Barkod || "Barkod yok"} · #{p.ID}</option>)}
+      </select>
+      {error && <span role="alert" style={{ color: "#c00" }}>{error}</span>}
+    </>}
+    {disabled && <span>Onay token kullanılan belgelerde ürün seçilemez.</span>}
+  </div>;
+}
+
+type Row = { file: File; raporNo: string; tur: string; numuneAdi: string; onayToken: string; urun: Urun | null; key: string };
 
 export default function BelgeYukleClient() {
   const [firma, setFirma] = useState<Secim>(null);
@@ -127,7 +167,7 @@ export default function BelgeYukleClient() {
     const yeni: Row[] = [];
     for (const f of Array.from(fileList)) {
       if (f.type !== "application/pdf" && !f.name.toLowerCase().endsWith(".pdf")) continue;
-      yeni.push({ file: f, raporNo: "", tur: "Rapor", numuneAdi: f.name.replace(/\.pdf$/i, ""), onayToken: "" });
+      yeni.push({ file: f, raporNo: "", tur: "Rapor", numuneAdi: f.name.replace(/\.pdf$/i, ""), onayToken: "", urun: null, key: crypto.randomUUID() });
     }
     if (yeni.length) setRows((r) => [...r, ...yeni]);
   }, []);
@@ -155,15 +195,15 @@ export default function BelgeYukleClient() {
         firmaAd: firma.ad,
         projeId: (proje ?? DIGER)!.id,
         projeAd: (proje ?? DIGER)!.ad,
-        items: rows.map((r) => ({ raporNo: r.raporNo, tur: r.tur, numuneAdi: r.numuneAdi, onayToken: r.onayToken.trim() })),
+        items: rows.map((r) => ({ raporNo: r.raporNo, tur: r.tur, numuneAdi: r.numuneAdi, onayToken: r.onayToken.trim(), nkrId: r.urun ? Number(r.urun.ID) : null })),
       }));
       const res = await fetch("/api/musteriler/belge-yukle", { method: "POST", body: fd });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || "Yükleme başarısız");
       setMsg({ ok: true, text: `${j.count} belge yüklendi ve müşteri portalına eklendi.` });
       setRows([]);
-    } catch (e: any) {
-      setMsg({ ok: false, text: e.message || "Yükleme başarısız" });
+    } catch (e: unknown) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : "Yükleme başarısız" });
     } finally {
       setBusy(false);
     }
@@ -178,7 +218,7 @@ export default function BelgeYukleClient() {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
         <div>
           <label style={lbl}>Firma <span style={{ color: "#c00" }}>*</span></label>
-          <FirmaSelect value={firma} onChange={setFirma} placeholder="Firma seçin…" />
+          <FirmaSelect value={firma} onChange={s => { setFirma(s); if (s?.id !== firma?.id) setRows(current => current.map(row => ({ ...row, urun: null }))); }} placeholder="Firma seçin…" />
         </div>
         <div>
           <label style={lbl}>Proje (görebilecek proje firması)</label>
@@ -224,7 +264,7 @@ export default function BelgeYukleClient() {
             <div>Dosya</div><div>Rapor No</div><div>Tür</div><div>Numune Adı</div><div>Onay Token <span style={{ textTransform: "none", fontWeight: 400 }}>(override)</span></div><div></div>
           </div>
           {rows.map((r, i) => (
-            <div key={i} style={{
+            <div key={r.key} style={{
               display: "grid", gridTemplateColumns: "1fr 110px 110px 1fr 170px 40px", gap: 10,
               padding: "10px 14px", alignItems: "center", borderBottom: "1px solid var(--color-border-light)",
             }}>
@@ -236,11 +276,12 @@ export default function BelgeYukleClient() {
                 {TUR_SECENEKLERI.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
               <input style={inp} placeholder="Numune adı" value={r.numuneAdi} onChange={(e) => patchRow(i, { numuneAdi: e.target.value })} />
-              <input style={inp} placeholder="QR kodu ya da token" value={r.onayToken} onChange={(e) => patchRow(i, { onayToken: e.target.value })} title="Doldurulursa: bu PDF, o onaylı raporun müşteri (yayın) versiyonunu değiştirir. QR altındaki 8 karakterlik kodu ya da tam token'ı girebilirsin." />
+              <input style={inp} placeholder="QR kodu ya da token" value={r.onayToken} onChange={(e) => patchRow(i, { onayToken: e.target.value, urun: e.target.value.trim() ? null : r.urun })} title="Doldurulursa: bu PDF, o onaylı raporun müşteri (yayın) versiyonunu değiştirir. QR altındaki 8 karakterlik kodu ya da tam token'ı girebilirsin." />
               <button
                 type="button" onClick={() => removeRow(i)} title="Kaldır"
                 style={{ border: "none", background: "transparent", cursor: "pointer", color: "#c00", fontSize: "1.1rem", lineHeight: 1 }}
               >×</button>
+              <UrunSelect key={`${r.key}-${firma?.id}`} firmaId={firma?.id} value={r.urun} disabled={busy || !!r.onayToken.trim()} onChange={urun => patchRow(i, { urun, ...(urun ? { numuneAdi: urun.Ad } : {}) })} />
             </div>
           ))}
         </div>

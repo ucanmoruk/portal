@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { cosmoPool } from "@/lib/db";
 import { type NextRequest } from "next/server";
+import { ensureBelgeUrunSchema } from "@/lib/belgeUrun";
 
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Liste alınamadı";
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const pool = await cosmoPool;
+    await ensureBelgeUrunSchema();
     const req = pool.request().input("offset", offset).input("limit", limit);
     if (search) req.input("q", `%${search}%`);
 
@@ -42,11 +44,16 @@ export async function GET(request: NextRequest) {
         r.RaporNo,
         r.NumuneTur,
         r.NumuneAd,
+        r.NKRID,
+        n.Numune_Adi AS UrunAd,
+        n.RaporNo AS UrunRaporNo,
+        n.Grup AS UrunGrup,
         ISNULL(NULLIF(r.FirmaAd, ''), ISNULL(f.Firma_Adi, '')) AS FirmaAd,
         ISNULL(NULLIF(r.Proje, ''), ISNULL(p.Firma_Adi, ''))   AS Proje,
         r.Yol,
         COUNT(*) OVER() AS TotalCount
       FROM Rapor r
+      LEFT JOIN NKR n ON n.ID = r.NKRID AND n.Firma_ID = r.FirmaID
       LEFT JOIN Firma f ON f.ID = r.FirmaID
       LEFT JOIN Firma p ON p.ID = r.ProjeID
       WHERE r.Durum = 'Aktif' AND r.Yol LIKE 'http%'

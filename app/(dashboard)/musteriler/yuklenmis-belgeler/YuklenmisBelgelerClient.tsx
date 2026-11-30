@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { ReactNode } from "react";
 import { Edit3, Eye, Mail, Trash2, X } from "lucide-react";
+import Link from "next/link";
 
 type Belge = {
   ID: number;
@@ -13,6 +14,10 @@ type Belge = {
   FirmaAd: string | null;
   Proje: string | null;
   Yol: string | null;
+  NKRID: number | null;
+  UrunAd: string | null;
+  UrunRaporNo: string | number | null;
+  UrunGrup: string | null;
 };
 
 const TUR_SECENEKLERI = ["Rapor", "Sertifika", "Claim", "ÜGDR", "Diğer"];
@@ -250,7 +255,12 @@ export default function YuklenmisBelgelerClient() {
               <div style={{ color: "var(--color-text-secondary)" }}>{fmtTarih(b.Tarih)}</div>
               <div style={{ fontWeight: 600 }}>{b.RaporNo ?? "-"}</div>
               <div>{b.NumuneTur ?? "-"}</div>
-              <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={b.NumuneAd ?? ""}>{b.NumuneAd ?? "-"}</div>
+              <div style={{ overflow: "hidden", textOverflow: "ellipsis" }} title={b.NumuneAd ?? ""}>
+                {b.NumuneAd ?? "-"}
+                {b.NKRID && b.UrunAd ? <Link href={`/laboratuvar/${b.UrunGrup === "K.D." ? "root-kozmetik/" : ""}numune-form/${b.NKRID}`} style={{ display: "block", fontSize: "0.75rem", color: "var(--color-accent)" }}>
+                  Eşleşen ürün: {b.UrunRaporNo} · {b.UrunAd}
+                </Link> : null}
+              </div>
               <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={b.FirmaAd ?? ""}>{b.FirmaAd ?? "-"}</div>
               <div style={{ color: "var(--color-text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={b.Proje ?? ""}>{b.Proje ?? "-"}</div>
               <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>

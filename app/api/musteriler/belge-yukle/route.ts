@@ -4,6 +4,7 @@ import { cosmoPool } from "@/lib/db";
 import { hasMysqlConfig } from "@/lib/mysqlCompat";
 import { type NextRequest } from "next/server";
 import { randomBytes } from "node:crypto";
+import { ensureBelgeUrunSchema } from "@/lib/belgeUrun";
 import { isRaporFtpConfigured, uploadRaporPdfToFtp } from "@/lib/raporPdfUpload";
 
 // FTP yükleme süre alabilir.
@@ -14,6 +15,7 @@ const DIGER_FIRMA_ID = 5487; // "DİĞER" — varsayılan proje
 const GECERLI_TUR = new Set(["Rapor", "Sertifika", "Claim", "ÜGDR", "Diğer"]);
 
 interface ItemMeta {
+  nkrId?: number | null;
   raporNo?: string | number | null;
   tur?: string;
   numuneAdi?: string;
@@ -50,7 +52,7 @@ function deriveDogrulamaKod(token: string): string {
 // Kullanıcı ya tam KarekodToken'ı (~24 char) ya da QR altındaki 8-karakter kodu
 // girebilir. Onay kaydını (tam token dahil) çöz. Dönüş: kayıt | null | "ambiguous".
 async function resolveOnay(
-  pool: any,
+  pool: Awaited<typeof cosmoPool>,
   input: string,
 ): Promise<{ ID: number; KarekodToken: string; Durum: string } | null | "ambiguous"> {
   const cleaned = input.replace(/\s+/g, "");
@@ -67,7 +69,7 @@ async function resolveOnay(
       AND Durum IN (N'Onaylandı', N'Onaylandi', N'Yayınlandı', N'Yayinlandi', N'Arşiv', N'Arsiv')
   `);
   const matches = r.recordset.filter(
-    (row: any) => deriveDogrulamaKod(String(row.KarekodToken)) === up,
+    (row: { KarekodToken: string }) => deriveDogrulamaKod(String(row.KarekodToken)) === up,
   );
   if (matches.length === 0) return null;
   if (matches.length > 1) return "ambiguous";
@@ -80,7 +82,7 @@ async function resolveOnay(
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return Response.json({ error: "Yetkisiz erişim" }, { status: 401 });
-  const userId = ((session.user as any)?.userId ?? null) as number | null;
+  const userId = ((session.user as { userId?: number })?.userId ?? null);
 
   if (!isRaporFtpConfigured()) {
     return Response.json(
@@ -116,6 +118,18 @@ export async function POST(request: NextRequest) {
 
   try {
     const pool = await cosmoPool;
+
+    // Tüm seçimleri herhangi bir dosyayı yüklemeden önce doğrula.
+    for (const item of meta.items) {
+      if (item.nkrId == null) continue;
+      if (!Number.isSafeInteger(item.nkrId) || item.nkrId <= 0 || String(item.onayToken ?? "").trim()) {
+        return Response.json({ error: "Geçersiz ürün seçimi. Onay token ile ürün eşleştirme birlikte kullanılamaz." }, { status: 400 });
+      }
+      const product = await pool.request().input("nkrId", item.nkrId).input("firmaId", meta.firmaId)
+        .query("SELECT ID FROM NKR WHERE ID = @nkrId AND Firma_ID = @firmaId AND Durum = 'Aktif'");
+      if (!product.recordset.length) return Response.json({ error: "Seçilen ürün bu firmaya ait değil veya artık aktif değil." }, { status: 400 });
+    }
+    await ensureBelgeUrunSchema();
 
     // RaporNo bos birakilirsa otomatik siradaki sayisal numarayi ver.
     // Manuel girilen rapor numaralari alfanumerik olabilir (or. 26SE1026).
@@ -215,6 +229,7 @@ export async function POST(request: NextRequest) {
       // olarak ayrışır ve /api/belge dış URL'den servisler.
       const ins = await pool.request()
         .input("raporNo", raporNo)
+        .input("nkrId", it.nkrId ?? null)
         .input("raporId", token)
         .input("numuneAd", numuneAdi)
         .input("durum", "Aktif")
@@ -227,16 +242,16 @@ export async function POST(request: NextRequest) {
         .input("yukleyenId", userId != null ? String(userId) : null)
         .query(`
           INSERT INTO Rapor
-            (RaporNo, RaporID, NumuneAd, Tarih, Durum, FirmaID, ProjeID, NumuneTur, Yol, FirmaAd, Proje, YukleyenID)
+            (RaporNo, RaporID, NumuneAd, Tarih, Durum, FirmaID, ProjeID, NumuneTur, Yol, FirmaAd, Proje, YukleyenID, NKRID)
           OUTPUT INSERTED.ID
           VALUES
-            (@raporNo, @raporId, @numuneAd, GETDATE(), @durum, @firmaId, @projeId, @tur, @yol, @firmaAd, @proje, @yukleyenId)
+            (@raporNo, @raporId, @numuneAd, GETDATE(), @durum, @firmaId, @projeId, @tur, @yol, @firmaAd, @proje, @yukleyenId, @nkrId)
         `);
       sonuc.push({ fileName: file.name, raporNo, id: ins.recordset[0]?.ID });
     }
 
     return Response.json({ ok: true, count: sonuc.length, items: sonuc });
-  } catch (e: any) {
-    return Response.json({ error: e.message }, { status: 500 });
+  } catch (e: unknown) {
+    return Response.json({ error: e instanceof Error ? e.message : "Yükleme başarısız." }, { status: 500 });
   }
 }
