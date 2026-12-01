@@ -2,6 +2,14 @@
 require('./register-local-ts.cjs');
 const assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript'), { randomUUID } = require('node:crypto');
 const rules = require('../lib/crmRules.ts'), email = require('../lib/crmEmail.ts'), sanitize = require('../lib/htmlSanitize.ts');
+const spaced = '<p style="text-align:center;margin:40px;line-height:3">Merhaba</p><p><br></p><p>&nbsp;</p><p>İkinci paragraf<br>Alt satır</p>';
+const compact = email.normalizeCrmEmailSpacing(spaced);
+assert(!compact.includes('40px')); assert(!compact.includes('<p><br'));
+assert(compact.includes('text-align:center')); assert(compact.includes('İkinci paragraf<br />Alt satır'));
+assert.equal((compact.match(/margin:0 0 10px/g) || []).length, 2);
+assert.equal(email.normalizeCrmEmailSpacing(compact), compact);
+assert(email.sanitizeCrmEmailHtml('<p><br></p>').includes('<br')); // Enter still works in the editor.
+assert(email.emailPreviewDocument(spaced).includes(compact));
 function compile(file, mocks) {
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
   const mod = { exports: {} };
@@ -17,7 +25,7 @@ const store = { CrmError, async findCrmRecord(id) { return structuredClone(rows.
 };
 const mailer = compile('lib/crmMailer.ts', {
   '@/lib/crmStore': store,
-  '@/lib/settings': { async getAllSettings() { return configReady ? { MAIL_HOST: 'smtp.example.test', MAIL_PORT: '587', MAIL_SECURE: 'false', MAIL_USER: 'sender@example.test', MAIL_PASS: 'synthetic-secret', MAIL_FROM: 'Büşra Albayrak <busra@uniqueanalyse.com>' } : { MAIL_HOST: '', MAIL_USER: '', MAIL_PASS: '' }; } },
+  '@/lib/settings': { async getAllSettings() { return configReady ? { MAIL_HOST: 'smtp.example.test', MAIL_PORT: '587', MAIL_SECURE: 'false', MAIL_USER: 'sender@example.test', MAIL_PASS: 'synthetic-secret', MAIL_FROM: 'Büşra | UNIQUE Analyse <busra@uniqueanalyse.com>' } : { MAIL_HOST: '', MAIL_USER: '', MAIL_PASS: '' }; } },
   nodemailer: { createTransport(config) { options.push(config); return { async sendMail(message) { if (delaySend) await delaySend; if (smtpError) throw Object.assign(Error('synthetic SMTP failure'), { code: smtpError }); messages.push(message); return { accepted: [message.envelope.to[0]], rejected: [], messageId: message.messageId }; }, close() {} }; } }
 });
 const route = compile('app/api/crm/mail/route.ts', {
@@ -28,7 +36,7 @@ const post = body => route.POST(new Request('https://portal.example/api/crm/mail
 async function ok(body) { const response = await post(body); assert.equal(response.status, 200, JSON.stringify(await response.clone().json())); return (await response.json()).record; }
 let company;
 async function draft(extra = {}) { return ok({ action: 'draft', id: randomUUID(), version: 0, companyId: company.id, subject: '{{firma}} için özel yanıt', body: '<h2>Sayın {{yetkili}}</h2><p>Özel açıklama</p>', format: 'html', ...extra }); }
-const send = record => post({ action: 'send', id: record.id, version: record.version, confirmTo: record.data.to, confirmFrom: 'Büşra Albayrak <busra@uniqueanalyse.com>' });
+const send = record => post({ action: 'send', id: record.id, version: record.version, confirmTo: record.data.to, confirmFrom: 'Büşra | UNIQUE Analyse <busra@uniqueanalyse.com>' });
 const log = console.error;
 (async () => {
   console.error = () => {};
@@ -43,9 +51,9 @@ const log = console.error;
   const original = await draft({ id: creationId }); assert.equal(record.id, original.id); assert.equal(rows.filter(r => r.kind === 'mail').length, 1);
   assert(record.data.html.includes('Sayın Ayşe Hanım')); assert(record.data.renderedSubject.includes('Örnek Firma'));
   canSend = false; assert.equal((await send(record)).status, 403); canSend = true;
-  assert.equal((await post({ action: 'send', id: record.id, version: record.version, confirmTo: 'other@example.test', confirmFrom: 'Büşra Albayrak <busra@uniqueanalyse.com>' })).status, 409);
+  assert.equal((await post({ action: 'send', id: record.id, version: record.version, confirmTo: 'other@example.test', confirmFrom: 'Büşra | UNIQUE Analyse <busra@uniqueanalyse.com>' })).status, 409);
   assert.equal((await post({ action: 'send', id: record.id, version: record.version, confirmTo: record.data.to, confirmFrom: 'Different Sender <other@example.test>' })).status, 409);
-  assert.equal((await post({ action: 'send', id: record.id, version: record.version, confirmTo: record.data.to, confirmFrom: 'Büşra Albayrak <busra@uniqueanalyse.com>', cc: 'other@example.test' })).status, 400);
+  assert.equal((await post({ action: 'send', id: record.id, version: record.version, confirmTo: record.data.to, confirmFrom: 'Büşra | UNIQUE Analyse <busra@uniqueanalyse.com>', cc: 'other@example.test' })).status, 400);
   assert.equal((await post({ action: 'draft', id: randomUUID(), version: 0, companyId: company.id, subject: 'Test\r\nBcc: other@example.test', body: '<p>Test</p>', format: 'html' })).status, 400);
   configReady = false; assert.equal((await send(record)).status, 503); assert.equal(rows.find(r => r.id === record.id).data.state, 'Taslak'); configReady = true;
   // Concurrent identical send clicks result in one SMTP call.

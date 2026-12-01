@@ -20,7 +20,7 @@ export async function crmMailConfig() {
   const port = Number(setting("MAIL_PORT", "465"));
   const secure = setting("MAIL_SECURE", port === 465 ? "true" : "false") === "true";
   if (!host || /[\s/\\]/.test(host) || !user || !pass || !Number.isInteger(port) || port < 1 || port > 65535) throw new CrmError("SMTP ayarları eksik veya geçersiz. Yönetim › Ayarlar bölümündeki mail ayarlarını kontrol edin.", 503);
-  const from = address("Büşra Albayrak <busra@uniqueanalyse.com>");
+  const from = address("Büşra | UNIQUE Analyse <busra@uniqueanalyse.com>");
   const replyTo = { ...from };
   return { host, port, secure, user, pass, from, replyTo };
 }

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getPortalUser } from "@/lib/portalYetki";
 import { CrmError, findCrmRecord, insertCrmRecord, listCrmRecords, saveCrmRecord } from "@/lib/crmStore";
 import { crmCompanyContacts, renderCrmTemplate, type CrmCompany, type CrmMail, type CrmRecord } from "@/lib/crmRules";
-import { CRM_EMAIL_LIMIT, appendCrmSignature, emailHasContent, renderCrmEmail, sanitizeCrmEmailHtml } from "@/lib/crmEmail";
+import { CRM_EMAIL_LIMIT, appendCrmSignature, emailHasContent, normalizeCrmEmailSpacing, renderCrmEmail, sanitizeCrmEmailHtml } from "@/lib/crmEmail";
 import { htmlToPlainText } from "@/lib/htmlSanitize";
 import { createCrmTransport, crmEmbeddedImages, crmMailConfig, crmSalesSignatureHtml } from "@/lib/crmMailer";
 
@@ -130,7 +130,7 @@ export async function POST(request: Request) {
       // Recheck the company after claiming, immediately before the external side effect.
       const latest = await getCompany(company.id);
       if (latest.version !== company.version || latest.data.permission === "Ret") throw new CrmError("Firma bilgileri gönderim hazırlanırken değişti. Taslağı yenileyin.", 409);
-      const embedded = crmEmbeddedImages(record.data.html, record.id);
+      const embedded = crmEmbeddedImages(normalizeCrmEmailSpacing(record.data.html), record.id);
       attempted = true;
       const result = await transport.sendMail({ from: config.from, replyTo: config.replyTo, to: { name: record.data.toName || record.data.companyName, address: to },
         cc: cc.length ? cc.map(c => ({ name: c.name, address: c.email })) : undefined,
