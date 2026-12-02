@@ -11,7 +11,7 @@ const name = z.string().trim().min(1).max(200);
 const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("delete"), id, version: z.number().int().positive(), kind: z.enum(["company", "list", "template", "campaign"]) }),
   z.object({ action: z.literal("restore"), id, version: z.number().int().positive(), kind: z.enum(["company", "list", "template", "campaign"]) }),
-  z.object({ action: z.literal("list"), name, description: z.string().trim().max(2000).default("") }),
+  z.object({ action: z.literal("list"), name, description: z.string().trim().max(2000).default(""), companyIds: z.array(id).max(10000).default([]) }),
   z.object({ action: z.literal("companies"), listId: id.optional(), companies: z.array(CompanyFields).min(1).max(500), imported: z.boolean().default(false) }),
   z.object({ action: z.literal("customers"), listId: id.optional(), customerIds: z.array(z.number().int().positive()).min(1).max(100) }),
   z.object({ action: z.literal("company"), id, version: z.number().int().positive(), company: CompanyFields }),
@@ -74,7 +74,10 @@ export async function POST(request: Request) {
       await saveCrmRecord(record, restored, by);
       return Response.json({ message: "Kayıt geri alındı." });
     } else if (body.action === "list") {
-      await insertCrmRecord("list", { name: body.name, description: body.description, companyIds: [] }, by);
+      const companyIds = [...new Set(body.companyIds)];
+      for (const companyId of companyIds) get<CrmCompany>(companyId, "company");
+      const record = await insertCrmRecord("list", { name: body.name, description: body.description, companyIds }, by);
+      return Response.json({ record, message: "Firma listesi oluşturuldu." });
     } else if (body.action === "companies" || body.action === "customers") {
       const list = body.listId ? get<CrmList>(body.listId, "list") : null;
       let input: CrmCompany[] = [];

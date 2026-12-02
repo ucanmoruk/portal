@@ -5,6 +5,7 @@ import nodemailer from "nodemailer";
 import { z } from "zod";
 import { getAllSettings } from "@/lib/settings";
 import { CrmError } from "@/lib/crmStore";
+import { sanitizeCrmEmailHtml } from "@/lib/crmEmail";
 
 const email = z.string().trim().email().max(320);
 function address(value: string) {
@@ -41,6 +42,8 @@ export function createCrmTransport(config: Awaited<ReturnType<typeof crmMailConf
 }
 
 export async function crmSalesSignatureHtml() {
+  const settings = await getAllSettings();
+  if (settings.CRM_MAIL_SIGNATURE_HTML) return sanitizeCrmEmailHtml(settings.CRM_MAIL_SIGNATURE_HTML);
   const logo = await readFile(path.join(process.cwd(), "public", "unique-logo.png"));
   return crmBusraSignatureHtml(`data:image/png;base64,${logo.toString("base64")}`);
 }

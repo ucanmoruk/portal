@@ -87,6 +87,23 @@ async function ok(body) { const r = await post(body); assert.equal(r.status, 200
   const stored = await store.findCrmRecord(custom.data.recipients[0].mailId); assert.equal(stored.data.editableRecipients,true);
   assert.equal((await send(custom)).status,200); assert.deepEqual(recipients.at(-1).envelope.to,['new-contact@external.test','extra@external.test','oguzhan@uniqueanalyse.com']);
   assert.equal((await store.findCrmRecord(company.id)).data.email,'ayse@example.test','edited mail addresses must not mutate company contacts');
+  const beforeList = recipients.length;
+  const listCompanies = rows.filter(r => r.kind === 'company' && !r.deletedAt).slice(0, 2);
+  const listReviews = [];
+  for (const c of listCompanies) {
+    listReviews.push((await ok({ action: 'review', id: randomUUID(), companyId: c.id, subject: 'Merhaba {{firma}}', body: '<p>Sayın {{yetkili}}</p>', format: 'html', to: rules.crmCompanyContacts(c.data)[0].email, cc: [] })).batch);
+  }
+  assert.equal(recipients.length, beforeList, 'preparing all company messages must not send');
+  for (const review of listReviews) assert.equal((await send(review)).status, 200);
+  assert.equal(recipients.length, beforeList + 2);
+  for (let i = 0; i < 2; i++) {
+    const own = rules.crmCompanyContacts(listCompanies[i].data)[0].email;
+    const other = rules.crmCompanyContacts(listCompanies[1-i].data)[0].email;
+    assert.deepEqual(recipients[beforeList+i].envelope.to, [own, 'oguzhan@uniqueanalyse.com']);
+    assert(!recipients[beforeList+i].envelope.to.includes(other));
+    assert(recipients[beforeList+i].subject.includes(listCompanies[i].data.name));
+    assert.equal((await send(listReviews[i])).status, 409, 'a company message must not send twice');
+  }
   const origin = require('../lib/crmOrigin.ts');
   assert.equal(origin.isCrmSameOrigin(new Request('http://localhost:3000',{headers:{Origin:'https://evil.test','x-forwarded-host':'evil.test'}})),false);
   assert.equal(origin.isCrmSameOrigin(new Request('http://localhost:3000',{headers:{Origin:'https://lab.uniqueanalyse.com','Sec-Fetch-Site':'cross-site'}})),false);

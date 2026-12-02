@@ -47,7 +47,7 @@ export default function CrmEmailEditor({ value, format, disabled, onChange }: Pr
     onUpdate: ({ editor }) => onChange(sanitizeCrmEmailHtml(editor.getHTML()), "html"),
   });
   useEffect(() => { if (editor && mode === "visual" && html !== sanitizeCrmEmailHtml(editor.getHTML())) editor.commands.setContent(html, { emitUpdate: false }); }, [editor, html, mode]);
-  useEffect(() => { editor?.setEditable(!disabled); }, [editor, disabled]);
+  useEffect(() => { editor?.setEditable(!disabled, false); }, [editor, disabled]);
   function changeMode(next: "visual" | "html") {
     if (next === mode) return;
     setMessage("");

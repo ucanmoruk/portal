@@ -33,6 +33,12 @@ async function ok(body) { const r = await post(body); assert.equal(r.status, 200
   assert.equal(rows.filter(r => r.kind === 'company').length, 1); assert.equal(customerInserts, 0);
   let company = rows.find(r => r.kind === 'company'), list = rows.find(r => r.kind === 'list');
   assert.deepEqual(list.data.companyIds, [company.id]);
+  const selectedList = await ok({ action: 'list', name: 'Seçilen firmalar', companyIds: [company.id, company.id] });
+  assert.deepEqual(selectedList.record.data.companyIds, [company.id]);
+  const beforeInvalidList = rows.filter(r => r.kind === 'list').length;
+  assert.equal((await post({ action: 'list', name: 'Geçersiz firma', companyIds: [randomUUID()] })).status, 404);
+  assert.equal(rows.filter(r => r.kind === 'list').length, beforeInvalidList);
+
   await ok({ action: 'customers', listId, customerIds: [5] }); assert.equal(customerInserts, 0);
   customerAccess = false; assert.equal((await post({ action: 'customers', listId, customerIds: [5] })).status, 403); customerAccess = true;
   await ok({ action: 'template', name: 'Tanıtım', subject: '{{firma}} için hizmetler', body: 'Sayın {{yetkili}},\nMerhaba {{firma}}.' }); const template = rows.find(r => r.kind === 'template');

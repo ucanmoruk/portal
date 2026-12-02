@@ -1,0 +1,10 @@
+// In-memory settings only. No database, network or SMTP calls.
+require('./register-local-ts.cjs');
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
+const email=require('../lib/crmEmail.ts');
+function compile(file,mocks){const source=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;const mod={exports:{}};new Function('require','module','exports',source)(n=>n in mocks?mocks[n]:require(n),mod,mod.exports);return mod.exports;}
+let signedIn=true,canEdit=true,settings={};
+const mailer=compile('lib/crmMailer.ts',{'@/lib/settings':{getAllSettings:async()=>settings},'@/lib/crmStore':{CrmError:class extends Error{}}});
+const route=compile('app/api/crm/signature/route.ts',{'@/lib/portalYetki':{getPortalUser:async()=>signedIn?{can:k=>k==='iletisim.crm'||canEdit}:null},'@/lib/crmMailer':mailer,'@/lib/settings':{setSetting:async(k,v)=>{settings[k]=v;}}});
+const post=(html,origin='https://portal.test')=>route.POST(new Request('https://portal.test/api/crm/signature',{method:'POST',headers:{Origin:origin},body:JSON.stringify({html})}));
+(async()=>{signedIn=false;assert.equal((await route.GET()).status,401);signedIn=true;canEdit=false;assert.equal((await post('<p>Test</p>')).status,403);canEdit=true;assert.equal((await post('<p>Test</p>','https://evil.test')).status,403);assert.equal((await post('<p><br></p>')).status,400);assert.equal((await post('<p>Yeni imza</p><script>alert(1)</script>')).status,200);const html=await mailer.crmSalesSignatureHtml();assert(html.includes('Yeni imza'));assert(!html.includes('script'));assert.equal((await (await route.GET()).json()).html,html);assert(email.appendCrmSignature('<p>Mesaj</p>',html).includes('Yeni imza'));console.log('PASS CRM signature: permissions, origin, empty rejection, sanitization, persistence and subsequent mail signature. In-memory settings only.');})().catch(e=>{console.error(e);process.exitCode=1});

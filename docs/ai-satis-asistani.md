@@ -118,7 +118,7 @@ Alıcıları düzenle → Mesajı hazırla → Kontrol et ve gönder adımların
 Firma adresleri başlangıçta doldurulur; ana alıcı ve ek CC adresleri o gönderim
 özelinde eklenebilir/değiştirilebilir/silinebilir. Firma kaydı değiştirilmez.
 `oguzhan@uniqueanalyse.com` CC'ye sunucuda eklenir, yinelenen adresler tekilleştirilir.
-Gönderen/yanıt adresi `Büşra Albayrak <busra@uniqueanalyse.com>`, CRM imzası
+Gönderen/yanıt adresi `Büşra | UNIQUE Analyse <busra@uniqueanalyse.com>`, CRM imzası
 Büşra Albayrak ve +90 (540) 886 16 27 olur. Diğer modüllerin imzaları korunur.
 Önizleme ve gönderim aynı saklanan HTML'i kullanır. Eski Oğuzhan imzası bulunan
 standart şablonlarda gövde korunarak CRM imzası değiştirilir.
@@ -134,3 +134,31 @@ Düzenlenebilir alıcılar yalnız sunucuda kaydedilmiş gönderim snapshot'ına
 mail taslaklarında kullanılabilir. Diğer birebir taslakların firmaya kayıtlı
 alıcı kontrolü korunur. Son onaydaki alıcı/sürüm/CC doğrulaması, ret kontrolleri
 ve yinelenen/sonucu belirsiz gönderim koruması geçerlidir.
+
+
+## CRM listeleri ve düzenlenebilir imza
+
+Mail imzası sekmesi, ortak CRM imzasını görsel veya HTML düzenlemeyle değiştirir
+ve canlı önizler. Mail gönderim yetkisi olan kullanıcılar kaydedebilir. Temizlenen
+HTML `CRM_MAIL_SIGNATURE_HTML` ayarında tutulur; yeni hazırlanmış maillere eklenir.
+Önceden kontrol edilmiş mesajlar kendi içerik snapshot'ını korur.
+
+Firmalar ekranındaki seçim kutuları filtredeki firmaları seçer; seçim sayfalar
+arasında korunur. Liste oluşturma, aktif firma kimliklerini doğrulayarak üyeleri
+tek işlemde kaydeder. Listeler ve kampanyalar çalışma alanında yalnız Listeler ve
+Mail şablonları sekmeleri gösterilir; eski kampanya kayıtları korunur.
+
+Liste içinden Mail hazırla ile şablon veya yeni içerik seçilir. Her firma için
+ana alıcı ayrı seçilir; eksik adresli veya ret kayıtlı firma gönderimden çıkarılabilir.
+Hazırlık SMTP çağırmaz. Her şirketin kişiselleştirilmiş önizlemesi, alıcısı ve
+imzası kontrol edilir. Son onaydan sonra şirketlere sırayla ayrı HTTP istekleri,
+ayrı outreach kayıtları ve ayrı SMTP mesajları kullanılır. Her mailde yalnız
+ilgili firmanın ana alıcısı ve sabit Oğuzhan Eker CC adresi bulunur. Belirsiz veya
+başarısız sonuçta sıra durur; otomatik yeniden gönderim yapılmaz. Kullanıcının
+isteğiyle durdurulursa henüz işleme alınmamış şirketler ayrıca devam ettirilebilir.
+Taslak mail kayıtları gönderim günlüğünde gösterilmez.
+
+Firmalar sekmesindeki çoklu seçim çubuğundan süreç durumu topluca uygulanır.
+Her firma mevcut sürümüyle ayrı güncellenir ve durum notu firma geçmişine yazılır.
+Çakışma veya hata halinde sıra durur; tamamlananlar seçimden çıkarılır, kalan
+firmalar seçili bırakılır ve tamamlanan sayı açıkça gösterilir.
