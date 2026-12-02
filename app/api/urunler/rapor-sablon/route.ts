@@ -1,3 +1,4 @@
+import { reconcileUgdReport } from "@/lib/ugdReportSnapshot";
 export const runtime = "nodejs";
 export const maxDuration = 180;
 
@@ -224,9 +225,10 @@ export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session) return Response.json({ error: "Yetkisiz" }, { status: 401 });
 
-  let form: Record<string, unknown>, formulResults: any[], firmaAd: string, bodyLanguage: ReportLanguage, bodyProfile: ReportProfile, editedHtml: string, recordId: number;
+  let form: Record<string, unknown>, formulResults: any[], firmaAd: string, bodyLanguage: ReportLanguage, bodyProfile: ReportProfile, editedHtml: string, recordId: number, preferSaved: boolean;
   try {
     const b = await request.json();
+    preferSaved = b.preferSaved !== false;
     form = b.form || {};
     formulResults = b.formulResults || [];
     firmaAd = b.firmaAd || "";
@@ -243,12 +245,13 @@ export async function POST(request: Request) {
     const format = searchParams.get("format") || "doc";
     const language = pickLanguage(searchParams.get("language") || bodyLanguage);
     const profile = pickProfile(searchParams.get("profile") || bodyProfile);
-    const saved = !editedHtml && format !== "html" && Number.isSafeInteger(recordId) && recordId > 0
+    const saved = !editedHtml && preferSaved && Number.isSafeInteger(recordId) && recordId > 0
       ? await loadLiveReport({ source: profile, recordId, language, profile }) : null;
     const snapshotHtml = editedHtml || (saved?.bodyHtml ? liveReportDocument(saved.headHtml, saved.bodyHtml) : "");
-    // A saved or explicitly edited report is the final document. Regenerating tables
-    // here discards changes to concentrations, supplier details and removed rows.
-    if (snapshotHtml) {
+    // Legacy callers without current product inputs can still export a snapshot.
+    // Interactive callers reconcile derived sections against their current inputs.
+    const hasCurrentInputs = formulResults.length > 0 || "StabiliteAcilisAy" in form || "StabiliteRafOmruAy" in form;
+    if (snapshotHtml && !hasCurrentInputs) {
       const suffix = language === "cpsr" ? "_CPSR" : language === "en" ? "_EN" : "";
       const name = `${safeReportName(form.RaporNo)}${suffix}`;
       if (format === "html") return new Response(snapshotHtml, { headers: { "Content-Type": "text/html; charset=utf-8" } });
@@ -264,7 +267,7 @@ export async function POST(request: Request) {
       : language === "en"
         ? renderUgdReportHtmlEn({ form, formulResults: enrichedFormulResults, ...firmaDetails, firmaAd: reportFirmaAd, language, profile })
         : renderUgdReportHtml({ form, formulResults: enrichedFormulResults, ...firmaDetails, firmaAd: reportFirmaAd, language, profile }));
-    const html = generatedHtml;
+    const html = reconcileUgdReport(snapshotHtml, generatedHtml, form, enrichedFormulResults, language === "cpsr");
     const languageSuffix = language === "cpsr" ? "_CPSR" : language === "en" ? "_EN" : "";
     const safeName = `${safeReportName(form.RaporNo)}${languageSuffix}`;
 
@@ -297,7 +300,7 @@ export async function POST(request: Request) {
         profile,
         output: "word" as const,
       };
-      const wordHtml = language === "cpsr"
+      const wordHtml = snapshotHtml ? html : language === "cpsr"
         ? renderUgdReportHtmlCpsr({ ...wordInput, language })
         : language === "en"
           ? renderUgdReportHtmlEn({ ...wordInput, language })

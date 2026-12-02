@@ -1,6 +1,6 @@
 "use client";
 
-import { restoreLiveReportSections, liveReportDocument } from "@/lib/ugdLiveReport";
+import { liveReportDocument } from "@/lib/ugdLiveReport";
 import { calcSED, fmtSED, parseUgdNumber } from "@/lib/ugdCalculations";
 
 
@@ -46,7 +46,7 @@ const DEFAULTS = {
   UrunBilgisi: "Güvenlik değerlendirme raporuna ve toksikolojik profil hesaplamalarına göre ürünün satışında herhangi bir engel bulunmamaktadır. İspatlanması gereken bir iddia bulunmamaktadır ve ürün hakkında destekleyici bir güvenlik verisi bulunmamaktadır.\n\nEtiket, ürün bileşimi, GMP Sertifikası, Test sonuçları (Stabilite Testi, Challenge ve Mikrobiyolojik Test), Hammaddelere ait Güvenlik Bilgi Formları, Ambalajlama Materyaline ait bilgiler, Üretim yöntemi ve Bitmiş ürüne ait Güvenlik Bilgi Formu gibi ek belgeler ürün bilgi dosyasında bulunmaktadır.",
   DegerlendirmeSonucu: "Kozmetik Yönetmeliğinin 6'ncı maddesi gereğince piyasaya arz edilen bir kozmetik ürün, normal ve üretici tarafından öngörülebilen şartlar altında uygulandığında insan sağlığı açısından güvenli olmalıdır.\n\nİşbu rapor; ürün bileşenlerinin toksikolojik karakteri, kimyasal yapısı ve maruz kalma seviyeleri, ürünün kullanımına sunulduğu hedef kitlenin veya ürünün uygulanacağı bölgenin belirgin maruziyet özellikleri göz önünde bulundurularak Kozmetik Yönetmeliği'nin 12'nci maddesi gereğince kozmetik bitmiş ürüne hazırlanmıştır.\n\nBütün kaynaklardan elde edilen mevcut veriler değerlendirilerek kozmetik ürün güvenlilik raporu hazırlanmıştır. Formülasyonda yer alan her bir maddenin, karışımın ve bitmiş ürünün öngörülen kullanım koşulları altında güvenlilik değerlendirmesi yapılmıştır.\n\nDeğerlendirilen kozmetik ürün düzenli kullanım için uygun olup, harici kullanım içindir.\n\nÜrün; Kozmetik Yönetmeliğinde Değişiklik Yapılmasına Dair Yönetmelik / EK II — Kozmetik Ürünlerde Yasaklı Maddeler Listesi'ndeki maddeleri içermemektedir.\n\nBu rapor mevcut veriler doğrultusunda hazırlanmıştır. Normal şartlar altında ürünün, kullanım yeri, kullanım amacı ve miktarına göre normal ve makul olarak öngörülebilir kullanımı uygundur.\n\nÜrün güvenlik değerlendirmesi tarafımca hazırlanmış olup başkalarına devredilemez.",
   EtiketUyarilariB2: "Ürün üzerinde yer alan kullanım ve uyarılar bölümüne A.5. maddesinde değinilmiştir. Ürüne ait görseller ürün güvenlik dosyasında da paylaşılmıştır.",
-  Gerekce: "Bu Ürün Bilgi Dosyasında yer alan aşağıdaki kriterlere ilişkin belgeler incelenmiş ve söz konusu ürünün güvenlik değerlendirmesi sonucuna varılması için dikkate alınmıştır:\n\n- Kozmetik ürünün niceliksel ve niteliksel bileşimi: Kozmetik formülündeki bileşenlerin tanımlanması ve işlevi değerlendirilmiştir.\n\n- Kozmetik ürünün fiziksel/kimyasal özellikleri ve stabilitesi: Stabilite çalışmaları, ürünün test koşulları altında kararlı kaldığını göstermektedir. Etikette, açıldıktan sonra geçen sürenin 12 ay olduğu belirtilmektedir.\n\n- Mikrobiyolojik kalite: Ürün mikrobiyolojik açıdan kararlıdır. Üretici, challenge testi yaparak bu ürünün korunmasının etkinliğini deneysel olarak garanti eder.\n\n- Safsızlıklar, izler, ambalaj malzemesi: Tüm hammaddeler güvenlik ve yönetmeliğe uygunluk açısından değerlendirildi. İçeriklerde bulunan safsızlıklar belirlenen sınırlar içindedir ve toksikolojik olarak önemli kabul edilmemektedir.\n\n- Maddelerin Toksikolojik Profili: Güvenlik marjları (MoS = NO(A)EL / SED ≥ 100) hesaplanmıştır. Mevcut toksikolojik verilere ve hesaplanan güvenlik marjlarına dayanarak, kozmetik formülünde bulunan hammaddeler, kullanılan konsantrasyonlarda sistemik bir toksisite riski oluşturmaz.\n\n- İstenmeyen etkiler ve ciddi istenmeyen etkiler: Kasıtsız ve ciddi olumsuz etkiler olması durumunda düzeltici önlemler alınır ve güvenlik değerlendirmesi güncellenir.\n\nGüvenlik değerlendirmesi kişisel olarak yapılmış olup devredilemez.",
+  Gerekce: "Bu Ürün Bilgi Dosyasında yer alan aşağıdaki kriterlere ilişkin belgeler incelenmiş ve söz konusu ürünün güvenlik değerlendirmesi sonucuna varılması için dikkate alınmıştır:\n\n- Kozmetik ürünün niceliksel ve niteliksel bileşimi: Kozmetik formülündeki bileşenlerin tanımlanması ve işlevi değerlendirilmiştir.\n\n- Kozmetik ürünün fiziksel/kimyasal özellikleri ve stabilitesi: Stabilite çalışmaları, ürünün test koşulları altında kararlı kaldığını göstermektedir. Açıldıktan sonra kullanım süresi, ürün için beyan edilen PAO değeri esas alınarak değerlendirilir.\n\n- Mikrobiyolojik kalite: Ürün mikrobiyolojik açıdan kararlıdır. Üretici, challenge testi yaparak bu ürünün korunmasının etkinliğini deneysel olarak garanti eder.\n\n- Safsızlıklar, izler, ambalaj malzemesi: Tüm hammaddeler güvenlik ve yönetmeliğe uygunluk açısından değerlendirildi. İçeriklerde bulunan safsızlıklar belirlenen sınırlar içindedir ve toksikolojik olarak önemli kabul edilmemektedir.\n\n- Maddelerin Toksikolojik Profili: Güvenlik marjları (MoS = NO(A)EL / SED ≥ 100) hesaplanmıştır. Mevcut toksikolojik verilere ve hesaplanan güvenlik marjlarına dayanarak, kozmetik formülünde bulunan hammaddeler, kullanılan konsantrasyonlarda sistemik bir toksisite riski oluşturmaz.\n\n- İstenmeyen etkiler ve ciddi istenmeyen etkiler: Kasıtsız ve ciddi olumsuz etkiler olması durumunda düzeltici önlemler alınır ve güvenlik değerlendirmesi güncellenir.\n\nGüvenlik değerlendirmesi kişisel olarak yapılmış olup devredilemez.",
   SorumluAd: "Oğuzhan EKER — ROOT KOZMETİK A.Ş.",
   SorumluAdres: "Yakuplu Mah. Hürriyet Blv. Yakuplu Eval Plaza No.131 D.40 Beylikdüzü İstanbul",
   SorumluKanit: "Balıkesir Üniversitesi Fen Fakültesi // Kimya — Bkz. Ek – Güvenlilik Değerlendiricisinin Niteliği",
@@ -438,6 +438,7 @@ export default function UrunFormClient({ editId, source = 'ugd', returnHref = "/
   const [activeTab, setActiveTab] = useState('genel');
   const [editorLoading, setEditorLoading] = useState(false);
   const [editorHead, setEditorHead] = useState("");
+  const editorVariantRef = useRef<ReportVariant | "">("");
   const [editorSections, setEditorSections] = useState<{ key: string; title: string; html: string }[]>([
     { key: "s1", title: "Başlangıçtan B Bölümüne Kadar", html: "" },
     { key: "s2", title: "B Bölümü", html: "" },
@@ -978,6 +979,8 @@ export default function UrunFormClient({ editId, source = 'ugd', returnHref = "/
 
   // ── Rapor İndir ───────────────────────────────────────────────────────────
   const handleReportDownload = async (format: "preview" | "word" | "pdf") => {
+    if (editorSaveBusy.current || editorLoading) return;
+    editorSaveBusy.current = true;
     setPrintLoading(true);
     const previewWindow = format === "preview" ? window.open("", "_blank") : null;
     if (previewWindow) {
@@ -989,7 +992,8 @@ export default function UrunFormClient({ editId, source = 'ugd', returnHref = "/
       const endpointFormat = format === "preview" ? "pdf" : format === "word" ? "docx" : "pdf";
       const language = reportLang;
       const profile = isLabSource ? "lab" : "ugd";
-      const currentEditorBody = activeTab === "canli-rapor" ? getEditedReportHtml().trim() : "";
+      const currentEditorBody = editorVariantRef.current === reportLang ? getEditedReportHtml().trim() : "";
+      if (currentEditorBody && Number(savedId || editId || 0)) await saveEditedReport(currentEditorBody);
       const editedHtml = currentEditorBody
         ? liveReportDocument(editorHead, currentEditorBody)
         : "";
@@ -1037,6 +1041,7 @@ export default function UrunFormClient({ editId, source = 'ugd', returnHref = "/
       }
       setGlobalError(err.message);
     } finally {
+      editorSaveBusy.current = false;
       setPrintLoading(false);
     }
   };
@@ -1089,23 +1094,9 @@ export default function UrunFormClient({ editId, source = 'ugd', returnHref = "/
       const profile = isLabSource ? "lab" : "ugd";
       const firmaAd = selectedFirmaAd();
       const language = reportLang;
-      if (preferSaved && recordId) {
-        const response = await fetch(`/api/urunler/canli-rapor?source=${profile}&recordId=${recordId}&language=${language}&profile=${profile}&compact=1`, { cache: "no-store" });
-        const saved = await response.json();
-        if (!response.ok) throw new Error(saved.error || "Kaydedilen rapor okunamadı.");
-        if (sequence !== editorLoadSequence.current) return;
-        if (saved.item?.bodyHtml) {
-          const body = String(saved.item.bodyHtml), head = String(saved.item.headHtml || "");
-          setEditorHead(head);
-          setEditorSections(restoreLiveReportSections(body, saved.item.sections));
-          lastSavedReport.current = { key: `${profile}:${recordId}:${language}`, head, body };
-          setEditorSaveStatus(saved.item.createdAt ? `Son kayıt yüklendi: ${new Date(saved.item.createdAt).toLocaleString("tr-TR")}` : "Son kayıt yüklendi.");
-          return;
-        }
-      }
       const res = await fetch(`/api/urunler/rapor-sablon?format=html&language=${language}&profile=${profile}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ form, formulResults, firmaAd, language, profile }),
+        body: JSON.stringify({ form, formulResults, firmaAd, language, profile, recordId, preferSaved, editedHtml: preferSaved && editorVariantRef.current === language && getEditedReportHtml().trim() ? liveReportDocument(editorHead, getEditedReportHtml()) : "" }),
       });
       if (!res.ok) {
         const error = await res.json().catch(() => ({}));
@@ -1114,6 +1105,7 @@ export default function UrunFormClient({ editId, source = 'ugd', returnHref = "/
       const html = await res.text();
       if (sequence !== editorLoadSequence.current) return;
       lastSavedReport.current = null;
+      editorVariantRef.current = language;
       const doc = new DOMParser().parseFromString(html, "text/html");
       setEditorHead(doc.head?.innerHTML || "");
       const splitSections = [
@@ -1265,56 +1257,7 @@ export default function UrunFormClient({ editId, source = 'ugd', returnHref = "/
     }
   };
 
-  const printEditedAsPdf = async () => {
-    if (editorSaveBusy.current) return;
-    const bodyHtml = getEditedReportHtml();
-    if (!bodyHtml.trim()) {
-      setGlobalError("Yazdırılacak rapor içeriği henüz yüklenmedi. Lütfen Şablonu Yenile butonuna basın.");
-      return;
-    }
-    editorSaveBusy.current = true;
-    setPrintLoading(true);
-    setGlobalError("");
-    const previewWindow = window.open("", "_blank");
-    if (previewWindow) {
-      previewWindow.document.write("<!doctype html><title>Rapor hazırlanıyor</title><body style=\"font-family:system-ui;padding:32px\">Düzenlenen rapor kaydediliyor ve PDF hazırlanıyor...</body>");
-      previewWindow.document.close();
-    }
-    try {
-      await saveEditedReport(bodyHtml);
-      const firmaAd = selectedFirmaAd();
-      const language = reportLang;
-      const profile = isLabSource ? "lab" : "ugd";
-      const editedHtml = `<!doctype html><html><head><meta charset="utf-8" />${editorHead}</head><body><div class="WordSection1">${bodyHtml}</div></body></html>`;
-      const res = await fetch(`/api/urunler/rapor-sablon?format=pdf&language=${language}&profile=${profile}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ form, formulResults, firmaAd, language, profile, editedHtml, recordId: Number(savedId || editId || 0) }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || `PDF oluşturulamadı (HTTP ${res.status})`);
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      if (previewWindow) {
-        previewWindow.location.href = url;
-      } else {
-        window.open(url, "_blank", "noopener,noreferrer");
-      }
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (err: any) {
-      if (previewWindow && !previewWindow.closed) {
-        previewWindow.document.open();
-        previewWindow.document.write(`<!doctype html><title>Rapor hatası</title><body style="font-family:system-ui;padding:32px;color:#991b1b">Rapor oluşturulamadı: ${String(err.message || err)}</body>`);
-        previewWindow.document.close();
-      }
-      setGlobalError(err.message || "Canlı rapor yazdırılamadı.");
-    } finally {
-      editorSaveBusy.current = false;
-      setPrintLoading(false);
-    }
-  };
+  const printEditedAsPdf = () => handleReportDownload("preview");
 
   const handleSaveEditedReport = async () => {
     const bodyHtml = getEditedReportHtml();

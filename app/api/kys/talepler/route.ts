@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
       await listKysRequests({
         search: sp.get("search") || "",
         durum: sp.get("durum") || "",
+        durumlar: sp.has("durumlar") ? sp.getAll("durumlar").filter(Boolean) : undefined,
         tur: sp.get("tur") || "",
         satinAlmaOnly: sp.get("satinAlma") === "1",
         odeme: sp.get("odeme") || "",

@@ -28,8 +28,7 @@ export async function matchUgdFormula(items: { name: string; amount: string | nu
     const profile = profiles.find(row => Number(row.cID) === Number(cosing.ID)) || {};
     const inci = normalized(cosing.INCIName || name), regulation = normalized(cosing.Regulation);
     const details = (regulation ? regulations.find(row => normalized(row.YonetmelikNo) === regulation) : undefined)
-      || regulations.find(row => normalized(row.INCI) === inci)
-      || regulations.find(row => normalized(row.INCI).includes(inci)) || {};
+      || regulations.find(row => normalized(row.INCI) === inci) || {};
     return {
       inputName: item.name, inputAmount: String(item.amount || "0").replace(",", "."),
       matched: Boolean(cosing.INCIName), cosingId: cosing.ID || null, INCIName: cosing.INCIName || null,

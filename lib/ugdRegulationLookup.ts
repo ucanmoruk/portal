@@ -36,7 +36,6 @@ export async function findUgdRegulationDetails(name: unknown, regulation: unknow
         (
           (@regulation <> '' AND Num = @regulation)
           OR INCI = @name
-          OR INCI LIKE '%' + @name + '%'
         )
       ORDER BY
         CASE
@@ -79,7 +78,7 @@ export async function enrichUgdFormulaRows(rows: FormulaRow[]) {
     ...ids.map((id, index) => { request.input(`cid${index}`, id); return `ID = @cid${index}`; }),
   ];
   const catalogue = conditions.length
-    ? (await request.query(`SELECT ID, INCIName, Kategori FROM rCosing WHERE ${conditions.join(" OR ")}`)).recordset
+    ? (await request.query(`SELECT ID, INCIName, Kategori, Regulation FROM rCosing WHERE ${conditions.join(" OR ")}`)).recordset
     : [];
   const cache = new Map<string, Record<string, any>>();
   const profileCache = new Map<string, Record<string, any>>();
@@ -91,9 +90,10 @@ export async function enrichUgdFormulaRows(rows: FormulaRow[]) {
     const ingredient = catalogue.find(item => Number(item.ID) === Number(cosingId))
       || catalogue.find(item => value(item.INCIName).toUpperCase() === name.toUpperCase());
 
-    const key = `${name}::${value(row.Regulation)}`;
+    const regulation = ingredient ? ingredient.Regulation : row.Regulation;
+    const key = `${name}::${value(regulation)}`;
     if (!cache.has(key)) {
-      cache.set(key, await findUgdRegulationDetails(name, row.Regulation));
+      cache.set(key, await findUgdRegulationDetails(name, regulation));
     }
 
     const details = cache.get(key) || {};
@@ -110,11 +110,12 @@ export async function enrichUgdFormulaRows(rows: FormulaRow[]) {
       dap: row.dap ?? row.DaP ?? 100,
       noael: row.noael ?? row.Noael,
       Kategori: firstValue(ingredient?.Kategori, row.Kategori),
-      YonetmelikNo: firstValue(row.YonetmelikNo, details.YonetmelikNo),
-      YonetmelikUrunTipi: firstValue(row.YonetmelikUrunTipi, details.YonetmelikUrunTipi),
-      Maks: firstValue(row.Maks, details.Maks),
-      Diger: firstValue(row.Diger, details.Diger),
-      Etiket: firstValue(row.Etiket, details.Etiket),
+      Regulation: regulation || null,
+      YonetmelikNo: details.YonetmelikNo || null,
+      YonetmelikUrunTipi: details.YonetmelikUrunTipi || null,
+      Maks: details.Maks || null,
+      Diger: details.Diger || null,
+      Etiket: details.Etiket || null,
       Fizikokimya: firstValue(row.Fizikokimya, profile.Fizikokimya),
       Toksikoloji: firstValue(row.Toksikoloji, profile.Toksikoloji),
       Kaynak: firstValue(row.Kaynak, profile.Kaynak),

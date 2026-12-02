@@ -1,3 +1,4 @@
+import { kysRequestStatusFilter } from "@/lib/kysRequestStatusFilter";
 import { randomUUID } from "node:crypto";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ensureKysRequestNumbers, nextKysRequestNumber, nextSpektrotekRequestNumber } from "@/lib/kysRequestNumbers";
@@ -1110,7 +1111,7 @@ export async function listKysExpiry(params: { search?: string; days?: number; pa
   };
 }
 
-export async function listKysRequests(params: { search?: string; durum?: string; tur?: string; seri?: string; odeme?: string; page?: number; limit?: number; allowedFirmalar?: string[]; satinAlmaOnly?: boolean }) {
+export async function listKysRequests(params: { search?: string; durum?: string; durumlar?: string[]; tur?: string; seri?: string; odeme?: string; page?: number; limit?: number; allowedFirmalar?: string[]; satinAlmaOnly?: boolean }) {
   await ensureKysSchema();
   await ensureKysRequestNumbers(await cosmoPool);
   const pool = await cosmoPool;
@@ -1121,7 +1122,8 @@ export async function listKysRequests(params: { search?: string; durum?: string;
   const search = text(params.search);
   const durum = text(params.durum);
   const tur = text(params.tur);
-  let where = durum === "Silindi" ? "WHERE 1=1" : "WHERE t.Durum <> 'Silindi'";
+  const statusFilter = kysRequestStatusFilter(durum, params.durumlar);
+  let where = statusFilter.where;
   const sonOdeme = `COALESCE(
     (SELECT TOP 1 o.Odeme_Durumu FROM Odeme o WHERE o.Fatura_ID = f.ID AND ISNULL(o.Odeme_Durumu, N'') <> N'Proforma' ORDER BY o.ID DESC),
     (SELECT TOP 1 o.Odeme_Durumu FROM Odeme o WHERE o.Evrak_No = f.ProformaNo AND o.Fatura_ID IS NULL AND ISNULL(o.Odeme_Durumu, N'') <> N'Proforma' ORDER BY o.ID DESC),
@@ -1129,7 +1131,7 @@ export async function listKysRequests(params: { search?: string; durum?: string;
     N'Ödeme Bekliyor'
   )`;
   if (search) where += " AND (t.TalepNo LIKE @search OR t.OlusturanAd LIKE @search OR t.Notlar LIKE @search OR t.TalepTuru LIKE @search OR t.FirmaAdi LIKE @search OR COALESCE(f.Fatura_No,t.SiparisFaturaNo) LIKE @search)";
-  if (durum) where += " AND t.Durum = @durum";
+
   if (params.odeme) where += ` AND ${sonOdeme}=@odeme`;
   if (tur) where += " AND t.TalepTuru = @tur";
   if (params.satinAlmaOnly) where += " AND t.TalepTuru <> N'Sipariş' AND t.Durum NOT IN (N'İptal', N'Silindi')";
@@ -1137,7 +1139,11 @@ export async function listKysRequests(params: { search?: string; durum?: string;
   const visibleSeries = ["Unique", "Spektrotek", "Root"].filter((firma) => params.allowedFirmalar?.includes(firma));
   if (params.allowedFirmalar && visibleSeries.length === 0) where += " AND 1 = 0";
   else if (params.allowedFirmalar) where += ` AND t.Seri IN (${visibleSeries.map(series => `'${series}'`).join(",")})`;
-  const bind = (req: any) => req.input("search", `%${search}%`).input("durum", durum).input("tur", tur).input("odeme", text(params.odeme));
+  const bind = (req: any) => {
+    req.input("search", `%${search}%`).input("durum", durum).input("tur", tur).input("odeme", text(params.odeme));
+    statusFilter.values.forEach((value, i) => req.input(`durum${i}`, value));
+    return req;
+  };
 
   const countRes = await bind(pool.request()).query(`SELECT COUNT(*) AS total FROM KysTalep t LEFT JOIN Fatura f ON f.ID=t.SiparisFaturaID AND f.Durum='Aktif' ${where}`);
   const rowsRes = await bind(pool.request())

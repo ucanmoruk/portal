@@ -1,3 +1,4 @@
+import { ugdReportDurations } from "@/lib/ugdReportDurations";
 import { calcSED, fmtSED, parseUgdNumber } from "@/lib/ugdCalculations";
 import { LAB_UGDR_REPORT_CONTENT_OVERRIDES } from "@/lib/reportContent/labUgdrReportContent";
 import { UGD_REPORT_CONTENT_OVERRIDES } from "@/lib/reportContent/ugdReportContent";
@@ -234,7 +235,7 @@ function hasMeaningfulValue(value: unknown) {
 }
 
 function isAnnexII(row: IngredientRow) {
-  const regulation = text(row.Regulation).toLocaleLowerCase("tr-TR");
+  const regulation = `${text(row.Regulation)} ${text(row.YonetmelikNo)}`.toLocaleLowerCase("tr-TR");
   return /(^|[^a-z0-9])(?:ek|annex)?\s*ii(?:[^a-z0-9]|$)/i.test(regulation);
 }
 
@@ -384,6 +385,7 @@ export function renderUgdReportHtml(input: UGDReportInput) {
   const { form: f, formulResults, firmaAd, firmaAdres, firmaTelefon, firmaMail } = input;
   const isWordOutput = input.output === "word";
   const language = pickLanguage(input.language);
+  const durations = ugdReportDurations(f, "tr");
   const profile: ReportProfile = input.profile === "lab" ? "lab" : "ugd";
   const copy = mergeReportCopy(language, profile);
   const a = parseUgdNumber(f.A);
@@ -619,7 +621,8 @@ export function renderUgdReportHtml(input: UGDReportInput) {
     ${imageBlock(f.KoruyucuEtkinlikGorsel, copy.challengeImage)}
 
 <div style="font-weight: bold; margin-bottom: 2px">(3) Uygulanabilir olduğunda, açıldıktan sonra kullanım süresi ve gerekçesi</div>
-<p>PAO (Açıldıktan sonraki süre) tahmini, mikrobiyal kontaminasyona karşı direnç, ambalaj türü, kullanım süresi (hacim/doz/sıklık), uygulama alanı ve kozmetik ürüne yönelik popülasyon tipi gibi çeşitli faktörlerin değerlendirilmesiyle yapılır. Bu faktörlerin birlikte değerlendirilmesinden sonra, ürünün PAO'su 12 ay şeklinde tahmin edilebilir.
+<p data-ugd-derived="pao">PAO (Açıldıktan sonraki süre) tahmini, mikrobiyal kontaminasyona karşı direnç, ambalaj türü, kullanım süresi (hacim/doz/sıklık), uygulama alanı ve kozmetik ürüne yönelik popülasyon tipi gibi çeşitli faktörlerin değerlendirilmesiyle yapılır. Bu faktörlerin birlikte değerlendirilmesinden sonra, ${esc(durations.declaration)}
+</p>
 
     <h3>A.3. Mikrobiyolojik Kalite</h3>
     <div style="font-weight: bold;">Maddelerin ve karışımların mikrobiyolojik kalitesi</div>
@@ -832,7 +835,7 @@ ${infoTable([
 
 <p>- Kozmetik ürünün fiziksel/kimyasal özellikleri ve stabilitesi</p>
 
-<p>Her bir hammadde için nihai ürün özellikleri ve tedarikçinin özellikleri incelenmiştir. Stabilite, üretici tarafından sağlanan kararlılık test raporuna göre değerlendirilir. Stabilite çalışmaları, ürünün test koşulları altında kararlı kaldığını göstermektedir. Etikette, açıldıktan sonra geçen sürenin 12 ay olduğu belirtilmektedir.</p>
+<p data-ugd-derived="stability-reasoning">Her bir hammadde için nihai ürün özellikleri ve tedarikçinin özellikleri incelenmiştir. Stabilite, üretici tarafından sağlanan kararlılık test raporuna göre değerlendirilir. Stabilite çalışmaları, ürünün test koşulları altında kararlı kaldığını göstermektedir. ${esc(durations.declaration)}</p>
 
 <p>- Mikrobiyolojik kalite</p>
 

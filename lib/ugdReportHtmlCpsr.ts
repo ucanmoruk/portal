@@ -1,3 +1,4 @@
+import { ugdReportDurations } from "@/lib/ugdReportDurations";
 import { calcSED, fmtSED, parseUgdNumber } from "@/lib/ugdCalculations";
 import { LAB_UGDR_REPORT_CONTENT_OVERRIDES } from "@/lib/reportContent/labUgdrReportContent";
 import { UGD_REPORT_CONTENT_OVERRIDES } from "@/lib/reportContent/ugdReportContent";
@@ -246,7 +247,7 @@ function hasMeaningfulValue(value: unknown) {
 }
 
 function isAnnexII(row: IngredientRow) {
-  const regulation = text(row.Regulation).toLocaleLowerCase("tr-TR");
+  const regulation = `${text(row.Regulation)} ${text(row.YonetmelikNo)}`.toLocaleLowerCase("tr-TR");
   return /(^|[^a-z0-9])(?:ek|annex)?\s*ii(?:[^a-z0-9]|$)/i.test(regulation);
 }
 
@@ -401,6 +402,7 @@ export function renderUgdReportHtmlCpsr(input: UGDReportInput) {
   const { form: f, formulResults, firmaAd, firmaAdres, firmaTelefon, firmaMail } = input;
   const isWordOutput = input.output === "word";
   const language = pickLanguage(input.language);
+  const durations = ugdReportDurations(f, "en");
   const profile: ReportProfile = input.profile === "lab" ? "lab" : "ugd";
   const copy = mergeReportCopy(language, profile);
   const a = parseUgdNumber(f.A);
@@ -636,8 +638,9 @@ See Annex - Challenge Test Report
     ${imageBlock(f.KoruyucuEtkinlikGorsel, copy.challengeImage)}
 
 <div style="font-weight: bold; margin-bottom: 2px">(3) The period-after-opening (PAO) and its justification</div>
-<p>The PAO (Period of time after opening) estimation is performed by evaluating several factors such as resistance to microbial contamination, type of packaging, duration of use (volume / dose /frequency), area of application and type of population destined for the cosmetic product. After the joint assessment of these factors, the PAO of the product can be estimated in the form of 12 months.
+<p data-ugd-derived="pao">The PAO (Period of time after opening) estimation is performed by evaluating several factors such as resistance to microbial contamination, type of packaging, duration of use (volume / dose /frequency), area of application and type of population destined for the cosmetic product. After the joint assessment of these factors, ${esc(durations.declaration)}
 See Annex – Stability Test Report
+</p>
 
     <h3>A.3.  Microbiological Quality</h3>
     <div style="font-weight: bold;">a. Microbiological quality of substances and mixtures</div>
@@ -873,7 +876,7 @@ Other documents in the Information File of the product are listed below:
 
 <p>-Physical/chemical characteristics and stability of the cosmetic product.</p>
 
-<p>Final product spesifications and supplier’s spesifications for each raw material have been reviewed. Stability is evaluated according to stability test report providing by the manufacturer. Stability studies indicate that the product remains stable under the test conditions. It is declared that the time period after opening is of 12 months on the label.</p>
+<p data-ugd-derived="stability-reasoning">Final product spesifications and supplier’s spesifications for each raw material have been reviewed. Stability is evaluated according to stability test report providing by the manufacturer. Stability studies indicate that the product remains stable under the test conditions. ${esc(durations.declaration)}</p>
 
 <p>-Microbiological quality.</p>
 

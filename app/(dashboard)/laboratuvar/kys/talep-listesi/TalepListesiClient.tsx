@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import RequestStatusFilter from "./RequestStatusFilter";
+import { KYS_REQUEST_STATUSES } from "@/lib/kysRequestStatusFilter";
 import Link from "next/link";
 import { Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -77,9 +79,10 @@ const pageNums = (page: number, totalPages: number) => {
 };
 
 export default function TalepListesiClient({ordersOnly=false}:{ordersOnly?:boolean}) {
+  const fetchSequence = useRef(0);
   const [rows, setRows] = useState<RequestRow[]>([]);
   const [search, setSearch] = useState("");
-  const [durum, setDurum] = useState("");
+  const [durum, setDurum] = useState<string[]>(() => [...KYS_REQUEST_STATUSES]);
   const [seri, setSeri] = useState("");
   const [odeme,setOdeme]=useState("");
   const [billing,setBilling]=useState<RequestRow|null>(null);
@@ -101,20 +104,24 @@ export default function TalepListesiClient({ordersOnly=false}:{ordersOnly?:boole
   const pages = useMemo(() => pageNums(page, totalPages), [page, totalPages]);
 
   const fetchRows = useCallback(async () => {
+    const sequence = ++fetchSequence.current;
     setLoading(true);
     setError("");
     try {
-      const qs = new URLSearchParams({ search, durum, tur:ordersOnly?"Sipariş":tur, seri, odeme, page: String(page), limit: String(limit) });
+      const qs = new URLSearchParams({ search, tur:ordersOnly?"Sipariş":tur, seri, odeme, page: String(page), limit: String(limit) });
+      if (durum.length) durum.forEach(value => qs.append("durumlar", value));
+      else qs.set("durumlar", "");
       const res = await fetch(`/api/kys/talepler?${qs.toString()}`);
       const json = await res.json();
+      if (sequence !== fetchSequence.current) return;
       if (!res.ok) throw new Error(json.error || "Talep listesi alınamadı.");
       setRows(json.data || []);
       setTotal(json.total || 0);
       setTotalPages(json.totalPages || 1);
     } catch (e: unknown) {
-      setError(errorMessage(e, "Talep listesi alınamadı."));
+      if (sequence === fetchSequence.current) setError(errorMessage(e, "Talep listesi alınamadı."));
     } finally {
-      setLoading(false);
+      if (sequence === fetchSequence.current) setLoading(false);
     }
   }, [durum, limit, page, search, tur, seri, ordersOnly, odeme]);
 
@@ -198,7 +205,7 @@ export default function TalepListesiClient({ordersOnly=false}:{ordersOnly?:boole
       <div className={kys.filterRow}>
         {<select aria-label="Talep serisi" className={kys.select} value={seri} onChange={e=>{setSeri(e.target.value);setPage(1);}}><option value="">Tümü</option>{!ordersOnly && <option>Unique</option>}<option>Spektrotek</option><option>Root</option></select>}
         {!ordersOnly && <select className={kys.select} value={tur} onChange={e => { setTur(e.target.value); setPage(1); }}><option value="">Tüm türler</option>{KYS_REQUEST_TYPES.map(type => <option key={type}>{type}</option>)}<option value="Sarf">Sarf (eski kayıtlar)</option></select>}
-        <select className={kys.select} value={durum} onChange={e => { setDurum(e.target.value); setPage(1); }}><option value="">Tüm durumlar</option><option>Onay Bekliyor</option><option>Onaylandı</option><option>İşleme Alındı</option><option>Kısmi Kabul</option><option>Tamamlandı</option><option>İptal</option><option value="Silindi">Silinen talepler</option></select>
+        <RequestStatusFilter value={durum} onChange={value => { setDurum(value); setPage(1); }} />
       {ordersOnly && <select aria-label="Ödeme durumu filtresi" className={kys.select} value={odeme} onChange={e=>{setOdeme(e.target.value);setPage(1);}}><option value="">Tüm ödeme durumları</option>{ODEME_DURUMLARI.map(value=><option key={value}>{value}</option>)}</select>}
         <select className={styles.pageSizeSelect} value={limit} onChange={e => { setLimit(Number(e.target.value)); setPage(1); }}>{[10, 20, 50, 100].map(n => <option key={n} value={n}>{n} / sayfa</option>)}</select>
       </div>
