@@ -349,6 +349,12 @@ function isChromeSpawnPressureError(error: unknown): boolean {
   );
 }
 
+function isChromeRenderDisconnect(error: unknown): boolean {
+  return /PDF motoru bağlantısı (?:kesildi|kapalı)|PDF motoru bağlantıyı kapattı|PDF motoru yanıt vermedi: Page.printToPDF/.test(
+    error instanceof Error ? error.message : String(error),
+  );
+}
+
 async function withChromeSpawnRetry<T>(fn: () => Promise<T>): Promise<T> {
   const retries = Math.max(0, Math.min(Number(process.env.CHROME_SPAWN_RETRIES || 2), 5));
   let lastError: unknown;
@@ -357,7 +363,9 @@ async function withChromeSpawnRetry<T>(fn: () => Promise<T>): Promise<T> {
       return await fn();
     } catch (error) {
       lastError = error;
-      if (!isChromeSpawnPressureError(error) || attempt >= retries) break;
+      // Core cleanup completes before retrying with a fresh browser. Never retry SMTP/FTP here.
+      const transient = isChromeSpawnPressureError(error) || (attempt === 0 && isChromeRenderDisconnect(error));
+      if (!transient || attempt >= retries) break;
       await delay(800 + attempt * 1200);
     }
   }
@@ -509,7 +517,7 @@ async function renderTargetToPdfCore(target: RenderTarget, options: PdfRenderOpt
           reject(error);
         }
       });
-      return withDevtoolsTimeout(response, method).finally(() => pending.delete(id));
+      return withDevtoolsTimeout(response, method, method === "Page.printToPDF" ? 45000 : 20000).finally(() => pending.delete(id));
     };
 
     const { targetId } = await send("Target.createTarget", { url: "about:blank" });
@@ -529,7 +537,8 @@ async function renderTargetToPdfCore(target: RenderTarget, options: PdfRenderOpt
     const expectedUrl = normalizeUrlForCompare(pageUrl);
     let navigationState: any = null;
     let reachedExpectedPage = false;
-    for (let attempt = 0; attempt < 80; attempt++) {
+    const navigationDeadline = Date.now() + 45000;
+    while (Date.now() < navigationDeadline) {
       try {
         const result = await send(
           "Runtime.evaluate",
@@ -558,7 +567,8 @@ async function renderTargetToPdfCore(target: RenderTarget, options: PdfRenderOpt
           reachedExpectedPage = true;
           break;
         }
-      } catch {
+      } catch (error) {
+        if (isChromeRenderDisconnect(error)) throw error;
         // Navigasyon sırasında execution context değişebilir; bir sonraki denemede toparlar.
       }
       await delay(150);

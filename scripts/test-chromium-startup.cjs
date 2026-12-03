@@ -22,6 +22,12 @@ new Function('require', 'module', 'exports', 'process', 'setTimeout', 'clearTime
   const result = await api.withChromeSpawnRetry(async () => { attempts++; if (attempts === 1) throw Object.assign(new Error('startup timeout'), { code: 'CHROME_STARTUP_TIMEOUT' }); return 'PDF'; });
   assert.equal(result, 'PDF'); assert.equal(attempts, 2);
   attempts = 0;
+  assert.equal(await api.withChromeSpawnRetry(async () => { attempts++; if (attempts === 1) throw new Error('PDF motoru bağlantısı kesildi.'); return 'recovered'; }), 'recovered');
+  assert.equal(attempts, 2, 'Disconnected browser must be replaced once');
+  attempts = 0;
+  await assert.rejects(api.withChromeSpawnRetry(async () => { attempts++; throw new Error('PDF motoru bağlantısı kesildi.'); }), /bağlantısı kesildi/);
+  assert.equal(attempts, 2, 'Disconnect retries must be bounded');
+  attempts = 0;
   await assert.rejects(api.withChromeSpawnRetry(async () => { attempts++; throw new Error('missing library'); }));
   assert.equal(attempts, 1, 'Permanent startup errors must not be repeatedly retried');
   const stuck = new EventEmitter(); Object.assign(stuck, { exitCode: null, signalCode: null, killed: false }); const signals = [];

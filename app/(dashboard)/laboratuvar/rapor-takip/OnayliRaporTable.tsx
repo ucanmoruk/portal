@@ -184,7 +184,7 @@ function isPublishedForFormat(row: RaporRow | undefined, format: string) {
 async function fetchJsonWithTimeout<T>(
   url: string,
   init: RequestInit,
-  timeoutMs = 75_000,
+  timeoutMs = 180_000,
 ): Promise<T> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);

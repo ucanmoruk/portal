@@ -13,7 +13,7 @@ import { isEnglishReportFormat } from "@/lib/raporFormatLanguage";
 
 // PDF üretimi (Chromium) + FTP yükleme süre alır.
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 180;
 
 type PublishStage = "pdf" | "ftp";
 
@@ -187,7 +187,7 @@ export async function POST(
       const pdfBuffer = await withTimeout(
         buildRaporPdf(getRaporPdfBaseUrl(request), nkrIdNum, format, request.headers.get("cookie") || ""),
         "pdf",
-        envTimeoutMs("RAPOR_PDF_TIMEOUT_MS", 50_000),
+        envTimeoutMs("RAPOR_PDF_TIMEOUT_MS", 120_000),
       );
       console.info("[yayinla] FTP yükleme başladı", { nkrId: nkrIdNum, format, bytes: pdfBuffer.length });
       const uploaded = await withTimeout(

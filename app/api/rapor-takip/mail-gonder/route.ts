@@ -1,5 +1,5 @@
 export const runtime = "nodejs";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -7,6 +7,7 @@ import { cosmoPool } from "@/lib/db";
 import { loadRaporViewData } from "@/lib/raporViewData";
 import { renderUrlToPdf } from "@/lib/chromiumPdf";
 import { signPdfBuffer, pdfImzaYapilandirildi } from "@/lib/raporPdfSign";
+import { maybeMergeEk } from "@/lib/raporEkMerge";
 import { getRaporPdfBaseUrl } from "@/lib/raporPdfBaseUrl";
 import { getAllSettings } from "@/lib/settings";
 import { baseReportFormat, isEnglishReportFormat } from "@/lib/raporFormatLanguage";
@@ -94,6 +95,7 @@ export async function POST(request: Request) {
     const raporOzetler: Array<{ raporNo: string; numune: string; firma: string; logId: string }> = [];
     const logByItem = new Map(logEntries.map((entry) => [`${entry.nkrId}__${entry.raporFormati}`, entry]));
     const eligibleLogIds: string[] = [];
+    const skipped: string[] = [];
 
     const sanitize = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
 
@@ -103,11 +105,13 @@ export async function POST(request: Request) {
       const logEntry = logByItem.get(`${nkrId}__${fmt}`);
       const data = await loadRaporViewData(nkrId, baseReportFormat(fmt), fmt);
       if (!data) {
+        skipped.push(`${nkrId} (${fmt}): Rapor bulunamadı.`);
         if (logEntry) await updateRaporMailLog(pool, [logEntry.logId], "Başarısız", "Rapor kaydı bulunamadı.");
         continue;
       }
       // Onaylı / Yayınlanmış / Arşivlenmiş (önceden onaylı) raporlar maillenebilir.
       if (!data.onay || (data.onay.durum !== "Onaylandı" && data.onay.durum !== "Ödeme bekliyor" && data.onay.durum !== "Yayınlandı" && data.onay.durum !== "Arşiv")) {
+        skipped.push(`${nkrId} (${fmt}): Rapor onaylı değil.`);
         if (logEntry) await updateRaporMailLog(pool, [logEntry.logId], "Başarısız", "Rapor gönderim için onaylı/yayınlanmış durumda değil.");
         continue;
       }
@@ -119,7 +123,8 @@ export async function POST(request: Request) {
         marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0,
         settleMs: 1500,
       });
-      const signed = await signPdfBuffer(pdf);
+      const merged = await maybeMergeEk(pool, pdf, nkrId, fmt);
+      const signed = await signPdfBuffer(merged);
 
       const raporNo = data.onay.disRaporKodu || data.header.RaporNo || `rapor-${nkrId}`;
       const numune = isEnglishReportFormat(fmt)
@@ -144,6 +149,10 @@ export async function POST(request: Request) {
     if (attachments.length === 0) {
       await updateRaporMailLog(pool, logEntries.filter((entry) => !eligibleLogIds.includes(entry.logId)).map((entry) => entry.logId), "Başarısız", "Onaylı rapor bulunamadı veya PDF üretilemedi.");
       return Response.json({ error: "Onaylı rapor bulunamadı veya PDF üretilemedi." }, { status: 404 });
+    }
+
+    if (skipped.length) {
+      throw new Error(`Seçili raporların tümü hazırlanamadığı için mail gönderilmedi: ${skipped.join("; ")}`);
     }
 
     const html = renderLaboratoryMail({
@@ -188,7 +197,17 @@ export async function POST(request: Request) {
       sent ? "Başarılı" : "Başarısız",
       sent ? deliveryNote : (deliveryNote || "Mail sunucusu hiçbir alıcıyı kabul etmedi."),
       info.messageId || null,
-    );
+    ).catch((error) => console.error("[rapor-takip mail log guncelleme]", error));
+
+    if (!sent || rejected.length) {
+      return Response.json({
+        ok: false,
+        error: sent
+          ? `Mail bazı alıcılara gönderildi; ${deliveryNote}. Gönderilen alıcılara tekrar göndermeyin.`
+          : "Mail sunucusu hiçbir alıcıyı kabul etmedi.",
+        accepted, rejected, messageId: info.messageId,
+      }, { status: 502 });
+    }
 
     return Response.json({
       ok: true,
