@@ -3,7 +3,7 @@ import type { CrmNote, CrmOutreach, CrmReply } from "@/lib/crmSales";
 
 export const CRM_STATUSES = ["Yeni", "Firma arandı", "Mail atıldı", "Görüşüldü", "Ulaşılamadı", "Cevap bekleniyor", "Tekrar aranacak", "İşe dönüştü", "İlgilenmiyor"] as const;
 export const CRM_PERMISSIONS = ["Belirtilmedi", "Onaylı", "Tacir / esnaf", "Ret"] as const;
-export const CRM_CATEGORIES = ["Kozmetik", "İlaç", "Medikal", "Deterjan", "Biyosidal", "Hammadde", "Diğer"] as const;
+export const CRM_CATEGORIES = ["Kozmetik", "İlaç", "Medikal", "Deterjan", "Biyosidal", "Hammadde", "Ozmometre", "Diğer"] as const;
 export const CRM_SALES_STATUSES = ["Yeni", "1. mail", "2. temas", "Telefon / ziyaret", "Yanıt alındı", "Teklif aşamasında", "Kazanıldı", "Olumsuz"] as const;
 export const CrmContactFields = z.object({ email: z.union([z.literal(""), z.string().trim().email().max(320)]), name: z.string().trim().max(200).default(""), role: z.string().trim().max(100).default("") });
 export type CrmContact = z.infer<typeof CrmContactFields>;
@@ -15,7 +15,7 @@ export const CompanyFields = z.object({
   permissionNote: z.string().trim().max(2000).default(""),
   emailRole: z.string().trim().max(100).default(""), contacts: z.array(CrmContactFields).max(19).default([]),
   website: z.union([z.literal(""), z.string().trim().url().max(500).refine(value => /^https?:\/\//i.test(value), "Web sitesi http veya https ile başlamalıdır.")]).optional(),
-  categories: z.array(z.enum(CRM_CATEGORIES)).max(7).optional(),
+  categories: z.array(z.enum(CRM_CATEGORIES)).max(CRM_CATEGORIES.length).optional(),
   keywords: z.array(z.string().trim().min(1).max(100)).max(40).optional(),
   priority: z.enum(["Yüksek", "Orta", "Düşük"]).optional(),
   salesStatus: z.enum(CRM_SALES_STATUSES).optional(),
