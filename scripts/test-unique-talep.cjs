@@ -113,9 +113,12 @@ async function post(action, extra = {}) {
   await assert.rejects(() => realStore.getUniqueRequest(101));
   assert.equal(await realStore.insertUniqueRequest({ ...fixture(), source: 'deleted-source' }), false);
   row = fixture();
-  const standardDraft = { musteriId: 999, kisaAciklama: 'Standart teklif', kdvOran: 10, genelIskonto: 20, satirlar: [{ hizmetId: 9, hizmetAdi: 'Özel hizmet adı', adet: 2, fiyat: 150, paraBirimi: 'TRY', iskonto: 15 }] };
+  const standardDraft = { musteriId: 5, kisaAciklama: 'Standart teklif', kdvOran: 10, genelIskonto: 20, satirlar: [{ hizmetId: 9, hizmetAdi: 'Özel hizmet adı', adet: 2, fiyat: 150, paraBirimi: 'TRY', iskonto: 15 }] };
   const createdBefore = quotes;
+  assert.equal((await post("quote-save", { quote: { ...standardDraft, musteriId: 999 } })).status, 400);
+  row.companyId = null; row.companyName = "";
   assert.equal((await post('quote-save', { quote: standardDraft })).status, 200);
+  assert.equal(row.companyId, 5); assert.equal(row.companyName, 'Test Firma');
   assert.equal(row.quoteId, 77); assert.equal(row.quoteSource, 'standard'); assert.equal(quotes, createdBefore + 1);
   assert.equal(savedStandardQuote.musteriId, 5, 'Request company is authoritative');
   assert.equal(savedStandardQuote.genelIskonto, 20); assert.equal(savedStandardQuote.kdvOran, 10); assert.equal(savedStandardQuote.satirlar[0].iskonto, 15);

@@ -160,7 +160,7 @@ function disLabel(kod: string | null | undefined, rev: number) {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 type QuoteEditor = {
-  company: { ID: number; Ad: string };
+  company: { ID: number; Ad: string } | null;
   quoteId: number | null;
   offer: CrmOffer;
   onSave: (payload: Record<string, unknown>) => Promise<void>;
@@ -712,11 +712,11 @@ export default function TeklifTable({ userName = "", editor }: { userName?: stri
 
   const editorInitialized = useRef(false);
   const openEmbeddedEditor = useEffectEvent((config: QuoteEditor) => {
-    if (config.quoteId) {
+    if (config.quoteId && config.company) {
       void openEdit({ ID: config.quoteId, MusteriID: config.company.ID, MusteriAd: config.company.Ad } as Teklif);
     } else {
       openAdd();
-      setMusteri(config.company); setMusteriQ(config.company.Ad);
+      setMusteri(config.company); setMusteriQ(config.company?.Ad || config.offer.recipient || "");
       setKisaAciklama(config.offer.subject || "Fiyat teklifimiz");
       const currency = config.offer.items[0]?.currency || "TRY";
       setTeklifParaBirimi(currency);
@@ -1033,7 +1033,7 @@ export default function TeklifTable({ userName = "", editor }: { userName?: stri
                 <label style={labelStyle}>Müşteri <span className={styles.required}>*</span></label>
                 <div ref={musteriRef} style={{ position: "relative" }}>
                   <input style={inputStyle} placeholder="Müşteri ara..." value={musteriQ}
-                    disabled={!!editor} onChange={e => handleMusteriQ(e.target.value)}
+                    disabled={!!editor?.company} onChange={e => handleMusteriQ(e.target.value)}
                     onFocus={() => { setMusteriOpen(true); if (musteriOpts.length === 0) handleMusteriQ(""); }}
                     autoComplete="off" />
                   {musteriOpen && (

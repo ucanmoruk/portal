@@ -3,6 +3,7 @@ import { z } from "zod";
 const percentage = z.coerce.number().min(0).max(100);
 // Same fields as the standard quote editor. The request owns company and quote IDs.
 export const UniqueQuoteDraft = z.object({
+  musteriId: z.coerce.number().int().positive(),
   kisaAciklama: z.string().trim().max(500).default("Fiyat teklifimiz"),
   teklifKonusu: z.string().trim().max(500).default("Fiyat teklifimiz"),
   notlar: z.string().max(16000).default(""),

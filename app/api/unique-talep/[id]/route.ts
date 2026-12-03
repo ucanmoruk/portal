@@ -64,11 +64,18 @@ export async function POST(request: Request, context: Context) {
       return Response.json({ item: await saveUniqueRequest({ ...item, offer }), answer: analysis.answer });
     }
     if (body.action === "quote-save") {
-      if (item.sentAt || !item.companyId) throw new Error("Gönderilmemiş talep ve eşleştirilmiş firma gerekli.");
+      if (item.sentAt) throw new Error("Gönderilmiş talebin teklifi değiştirilemez.");
       const draft = UniqueQuoteDraft.parse(body.quote);
+      if (item.companyId && draft.musteriId !== item.companyId) throw new Error("Teklif firması talebin eşleştirildiği firmayla aynı olmalıdır.");
+      let companyName = item.companyName;
+      if (!item.companyId) {
+        const firm = (await (await cosmoPool).request().input("ID", draft.musteriId).query("SELECT Firma_Adi FROM Firma WHERE ID=@ID")).recordset[0];
+        if (!firm) throw new Error("Firma bulunamadı.");
+        companyName = String(firm.Firma_Adi);
+      }
       if (new Set(draft.satirlar.map(line => line.paraBirimi)).size !== 1) throw new Error("Teklif kalemleri aynı para biriminde olmalıdır.");
       const mailOffer = CrmOfferEdit.parse(body.offer);
-      item = await saveUniqueRequest({ ...item, mailState: "Hazırlanıyor", error: "" });
+      item = await saveUniqueRequest({ ...item, companyId: draft.musteriId, companyName, mailState: "Hazırlanıyor", error: "" });
       reserved = true;
       const payload = { ...draft, musteriId: item.companyId, teklifVeren: user.userName || "Oğuzhan Eker", isRevision: false };
       const internal = new Request(request.url, { method: item.quoteId ? "PUT" : "POST", headers: request.headers, body: JSON.stringify(payload) });
