@@ -15,6 +15,7 @@ export type UniqueRequest = {
   companyId: number | null; companyName: string; offer: CrmOffer | null; quoteId: number | null;
   mailState: "Taslak" | "Hazırlanıyor" | "Gönderiliyor" | "Gönderildi" | "Belirsiz";
   sentAt: string | null; sentMessageId: string; error: string;
+  quoteSource?: "standard";
   mailLog?: UniqueMailLog[];
   deletedAt?: string | null; deletedBy?: string;
   createdBy?: string;

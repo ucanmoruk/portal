@@ -7,5 +7,5 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!user) redirect("/login");
   if (!user.can("iletisim.unique-talep")) redirect("/");
   const { id } = await params;
-  return <UniqueRequestDetail id={id} />;
+  return <UniqueRequestDetail id={id} userName={user.userName} />;
 }

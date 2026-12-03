@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, useCallback } from "react";
+import { Fragment, useEffect, useRef, useState, useCallback, useEffectEvent } from "react";
+import type { CrmOffer } from "@/lib/crmOffer";
 import styles from "@/app/styles/table.module.css";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -158,7 +159,14 @@ function disLabel(kod: string | null | undefined, rev: number) {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export default function TeklifTable({ userName = "" }: { userName?: string }) {
+type QuoteEditor = {
+  company: { ID: number; Ad: string };
+  quoteId: number | null;
+  offer: CrmOffer;
+  onSave: (payload: Record<string, unknown>) => Promise<void>;
+  onClose: () => void;
+};
+export default function TeklifTable({ userName = "", editor }: { userName?: string; editor?: QuoteEditor }) {
 
   // ── list ──
   const [data,       setData]       = useState<Teklif[]>([]);
@@ -283,7 +291,8 @@ export default function TeklifTable({ userName = "" }: { userName?: string }) {
     }
   }, []);
 
-  useEffect(() => { fetchData(search, page, limit, durumFilter); }, [page, limit, durumFilter]);
+  const fetchCurrentList = useEffectEvent(() => { void fetchData(search, page, limit, durumFilter); });
+  useEffect(() => { if (!editor) fetchCurrentList(); }, [page, limit, durumFilter, editor]);
 
   function handleSearch(val: string) {
     setSearch(val);
@@ -401,6 +410,7 @@ export default function TeklifTable({ userName = "" }: { userName?: string }) {
     try {
       const r = await fetch(`/api/teklifler/${t.ID}`);
       const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Teklif okunamadı.");
       if (j.header) {
         setKdvOran(String(j.header.KdvOran ?? 20));
         setGenelIskonto(String(j.header.GenelIskonto ?? 0));
@@ -427,7 +437,7 @@ export default function TeklifTable({ userName = "" }: { userName?: string }) {
           notlar: s.Notlar || "", paketGrup: s.PaketGrup || null, paketAdi: s.PaketAdi || null,
         })));
       }
-    } catch {} finally { setSatirLoading(false); }
+    } catch (error) { setSaveErr(error instanceof Error ? error.message : "Teklif okunamadı."); } finally { setSatirLoading(false); }
   }
 
   function openRevize(t: Teklif) {
@@ -525,7 +535,7 @@ export default function TeklifTable({ userName = "" }: { userName?: string }) {
     if (satirlar.length === 0)  { setSaveErr("En az bir hizmet eklemelisiniz."); return; }
     if (satirlar.some(s => s.paketGrup && !s.paketAdi?.trim())) { setSaveErr("Paket başlığı boş bırakılamaz."); return; }
 
-    if (modalMode === "edit") {
+    if (modalMode === "edit" && !editor) {
       // İlk Kaydet tıklamasında revize diyaloğunu aç
       setRevPromptStage("ask");
       setRevPromptReason("");
@@ -565,6 +575,7 @@ export default function TeklifTable({ userName = "" }: { userName?: string }) {
 
     setSaving(true);
     try {
+      if (editor) { await editor.onSave(payload); return; }
       const url    = willCreateNewRow
         ? "/api/teklifler"
         : (modalMode === "edit" ? `/api/teklifler/${editId}` : "/api/teklifler");
@@ -699,9 +710,54 @@ export default function TeklifTable({ userName = "" }: { userName?: string }) {
     return pages;
   }
 
+  const editorInitialized = useRef(false);
+  const openEmbeddedEditor = useEffectEvent((config: QuoteEditor) => {
+    if (config.quoteId) {
+      void openEdit({ ID: config.quoteId, MusteriID: config.company.ID, MusteriAd: config.company.Ad } as Teklif);
+    } else {
+      openAdd();
+      setMusteri(config.company); setMusteriQ(config.company.Ad);
+      setKisaAciklama(config.offer.subject || "Fiyat teklifimiz");
+      const currency = config.offer.items[0]?.currency || "TRY";
+      setTeklifParaBirimi(currency);
+      setSatirlar(config.offer.items.map(line => ({
+        _key: nextKey(), hizmetId: line.serviceId, hizmetAdi: line.name, hizmetKod: "",
+        adet: String(line.quantity), fiyat: String(line.price), paraBirimi: currency, iskonto: "0",
+        metot: line.method || "", akreditasyon: line.accreditation || "", notlar: line.products?.join("; ") || "",
+        paketGrup: line.packageGroup, paketAdi: line.packageTitle,
+      })));
+    }
+  });
+  useEffect(() => {
+    if (!editor || editorInitialized.current) return;
+    editorInitialized.current = true;
+    openEmbeddedEditor(editor);
+  }, [editor]);
+
+  const editorDialog = useRef<HTMLDivElement>(null);
+  const embeddedEditor = !!editor;
+  const onEditorKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === "Escape" && !saving) { event.preventDefault(); setModalOpen(false); editor?.onClose(); }
+    if (event.key !== "Tab") return;
+    const controls = editorDialog.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]');
+    if (!controls?.length) return;
+    const first = controls[0], last = controls[controls.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  });
+  useEffect(() => {
+    if (!embeddedEditor || !modalOpen) return;
+    const previous = document.activeElement;
+    editorDialog.current?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])')?.focus();
+    const handler = (event: KeyboardEvent) => onEditorKey(event);
+    document.addEventListener("keydown", handler);
+    return () => { document.removeEventListener("keydown", handler); if (previous instanceof HTMLElement) previous.focus(); };
+  }, [embeddedEditor, modalOpen]);
+
   // ── render ─────────────────────────────────────────────────────────────────
   return (
     <>
+      {!editor && <>
       {/* Toolbar */}
       <div className={styles.toolbar}>
         <div className={styles.toolbarLeft}>
@@ -865,10 +921,12 @@ export default function TeklifTable({ userName = "" }: { userName?: string }) {
         </div>
       )}
 
+      </>}
+
       {/* ── Add / Edit Modal ─────────────────────────────────────────────────── */}
       {modalOpen && (
         <div className={styles.modalOverlay}>
-          <div className={styles.modal}
+          <div ref={editorDialog} className={styles.modal} role="dialog" aria-modal="true" aria-label={modalMode === "edit" ? "Teklif güncelle" : "Yeni teklif"}
             style={{ maxWidth: 960, width: "95vw" }}
             onClick={e => e.stopPropagation()}>
             <div className={styles.modalHeader}>
@@ -881,7 +939,7 @@ export default function TeklifTable({ userName = "" }: { userName?: string }) {
                   (#{revizeOfId} revizyonu)
                 </span>
               )}
-              {modalMode === "edit" && (
+              {modalMode === "edit" && !editor && (
                 <button
                   type="button"
                   className={styles.editBtn}
@@ -892,7 +950,7 @@ export default function TeklifTable({ userName = "" }: { userName?: string }) {
                   ⧉ Kopyala
                 </button>
               )}
-              <button className={styles.modalClose} onClick={() => !saving && setModalOpen(false)}>✕</button>
+              <button className={styles.modalClose} onClick={() => { if (!saving) { setModalOpen(false); editor?.onClose(); } }}>✕</button>
             </div>
 
             {/* Edit modunda tab çubuğu — yeni teklifte tab yok */}
@@ -975,7 +1033,7 @@ export default function TeklifTable({ userName = "" }: { userName?: string }) {
                 <label style={labelStyle}>Müşteri <span className={styles.required}>*</span></label>
                 <div ref={musteriRef} style={{ position: "relative" }}>
                   <input style={inputStyle} placeholder="Müşteri ara..." value={musteriQ}
-                    onChange={e => handleMusteriQ(e.target.value)}
+                    disabled={!!editor} onChange={e => handleMusteriQ(e.target.value)}
                     onFocus={() => { setMusteriOpen(true); if (musteriOpts.length === 0) handleMusteriQ(""); }}
                     autoComplete="off" />
                   {musteriOpen && (
@@ -1249,7 +1307,7 @@ export default function TeklifTable({ userName = "" }: { userName?: string }) {
             )}
 
             <div className={styles.modalFooter}>
-              <button className={styles.cancelBtn} onClick={() => !saving && setModalOpen(false)} disabled={saving}>İptal</button>
+              <button className={styles.cancelBtn} onClick={() => { if (!saving) { setModalOpen(false); editor?.onClose(); } }} disabled={saving}>İptal</button>
               {/* Logs sekmesindeyken Kaydet butonu gizli; sadece düzenleme sekmesinde anlam taşır */}
               {!(modalMode === "edit" && editTab === "logs") && (
                 <button className={styles.saveBtn}   onClick={handleSave} disabled={saving}>

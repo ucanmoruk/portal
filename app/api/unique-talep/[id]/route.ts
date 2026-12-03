@@ -6,6 +6,7 @@ import { getUniqueRequest, saveUniqueRequest } from "@/lib/uniqueTalepStore";
 import { uniqueEdit } from "@/lib/uniqueTalepRules";
 import { UNIQUE_SIGNATURE_TEXT, uniqueReplyHtml } from "@/lib/uniqueMailSignature";
 import path from "node:path";
+import { UniqueQuoteDraft } from "@/lib/uniqueQuoteDraft";
 import { CrmOfferEdit, hydrateCrmOffer } from "@/lib/crmOffer";
 import { getCrmCatalog } from "@/lib/crmCatalog";
 import { getCrmKnowledge } from "@/lib/crmKnowledgeStore";
@@ -15,7 +16,7 @@ import { crmAiConfig, requestCrmAnalysis } from "@/lib/crmAi";
 import { cosmoPool } from "@/lib/db";
 import { getAllSettings } from "@/lib/settings";
 import { POST as createQuote } from "@/app/api/teklifler/route";
-import { PUT as updateQuote } from "@/app/api/teklifler/[id]/route";
+import { GET as getQuote, PUT as updateQuote } from "@/app/api/teklifler/[id]/route";
 import { GET as quotePdf } from "@/app/api/teklif-print/[id]/pdf/route";
 
 export const runtime = "nodejs";
@@ -62,20 +63,48 @@ export async function POST(request: Request, context: Context) {
       offer.email = item.email;
       return Response.json({ item: await saveUniqueRequest({ ...item, offer }), answer: analysis.answer });
     }
+    if (body.action === "quote-save") {
+      if (item.sentAt || !item.companyId) throw new Error("Gönderilmemiş talep ve eşleştirilmiş firma gerekli.");
+      const draft = UniqueQuoteDraft.parse(body.quote);
+      if (new Set(draft.satirlar.map(line => line.paraBirimi)).size !== 1) throw new Error("Teklif kalemleri aynı para biriminde olmalıdır.");
+      const mailOffer = CrmOfferEdit.parse(body.offer);
+      item = await saveUniqueRequest({ ...item, mailState: "Hazırlanıyor", error: "" });
+      reserved = true;
+      const payload = { ...draft, musteriId: item.companyId, teklifVeren: user.userName || "Oğuzhan Eker", isRevision: false };
+      const internal = new Request(request.url, { method: item.quoteId ? "PUT" : "POST", headers: request.headers, body: JSON.stringify(payload) });
+      const saved = item.quoteId
+        ? await updateQuote(internal, { params: Promise.resolve({ id: String(item.quoteId) }) })
+        : await createQuote(internal);
+      const result = await saved.json();
+      if (!saved.ok) throw new Error(result.error || "Teklif kaydedilemedi.");
+      const quoteId = item.quoteId || z.coerce.number().int().positive().parse(result.id);
+      item = await saveUniqueRequest({ ...item, quoteId, quoteSource: "standard", offer: { ...mailOffer, savedId: quoteId }, mailState: "Taslak" });
+      reserved = false;
+      return Response.json({ item });
+    }
     if (!["draft", "quote", "send"].includes(body.action)) throw new Error("Geçersiz işlem.");
     if (item.sentAt) throw new Error("Bu talebin teklifi zaten gönderildi.");
     const offer = CrmOfferEdit.parse(body.offer);
     // The client cannot replace the persisted quote link through savedId.
     offer.savedId = item.quoteId;
     if (body.action === "draft") return Response.json({ item: await saveUniqueRequest({ ...item, offer }) });
-    if (!item.companyId || !offer.items.length) throw new Error("Önce firma eşleştirin ve en az bir hizmet ekleyin.");
-    if (new Set(offer.items.map(line => line.currency)).size !== 1) throw new Error("Bir teklif için aynı para birimindeki hizmetleri kullanın.");
+    const standardQuote = item.quoteSource === "standard" && !!item.quoteId;
+    if (!item.companyId || (!standardQuote && !offer.items.length)) throw new Error("Önce firma eşleştirin ve en az bir hizmet ekleyin.");
+    if (!standardQuote && new Set(offer.items.map(line => line.currency)).size !== 1) throw new Error("Bir teklif için aynı para birimindeki hizmetleri kullanın.");
     if (body.action === "send") {
       z.string().email().parse(offer.email);
       if (!offer.replyBody?.trim() || !offer.replySubject?.trim()) throw new Error("E-posta konusu ve yanıt metni gerekli.");
     }
+    if (standardQuote) {
+      const linkedResponse = await getQuote(request, { params: Promise.resolve({ id: String(item.quoteId) }) });
+      const linked = await linkedResponse.json();
+      if (!linkedResponse.ok || Number(linked.header?.MusteriID) !== item.companyId || linked.header?.Durum === "Pasif" || !linked.satirlar?.length) {
+        throw new Error("Bağlı teklif bulunamadı veya firma bilgisi uyuşmuyor. Teklifi kontrol edin.");
+      }
+    }
     item = await saveUniqueRequest({ ...item, offer, mailState: "Hazırlanıyor", error: "" });
     reserved = true;
+    if (!standardQuote) {
     const quoteBody = { musteriId: item.companyId, teklifKonusu: offer.subject, kisaAciklama: offer.subject,
       notlar: `Unique Talep #${id}`, teklifVeren: "Oğuzhan Eker", kdvOran: 20, genelIskonto: 0,
       satirlar: offer.items.map(line => ({ hizmetId: line.serviceId, hizmetAdi: line.name, adet: line.quantity, fiyat: line.price,
@@ -86,6 +115,7 @@ export async function POST(request: Request, context: Context) {
     const quoteResult = await quoteResponse.json();
     if (!quoteResponse.ok) throw new Error(quoteResult.error || "Teklif kaydedilemedi.");
     item = await saveUniqueRequest({ ...item, quoteId: item.quoteId || Number(quoteResult.id) });
+    }
     if (body.action === "quote") {
       item = await saveUniqueRequest({ ...item, mailState: "Taslak" });
       return Response.json({ item });

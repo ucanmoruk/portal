@@ -10,6 +10,7 @@ function compile(file, mocks) {
 }
 const fixture = () => ({ id: 1, version: 1, source: 'test', date: new Date().toISOString(), name: 'Test Firma', email: 'customer@example.com', messageId: '<test@example.com>', subject: 'Analiz fiyat teklifi', text: 'İki ürün için pH analizi fiyatı rica ederiz.', ...rules.classifyUniqueMail('Analiz fiyat teklifi', '', 'customer@example.com'), status: 'Bekliyor', companyId: 5, companyName: 'Test Firma', offer: null, quoteId: null, mailState: 'Taslak', sentAt: null, sentMessageId: '', error: '' });
 const offer = { recipient: 'Test Firma', email: 'customer@example.com', subject: 'pH analizi', replySubject: 'Re: Analiz fiyat teklifi', replyBody: '<script>test</script>\nTeklifimiz ektedir.', warnings: [], items: [{ serviceId: 9, name: 'pH', quantity: 2, price: 150, currency: 'TRY', method: 'ISO', accreditation: '' }] };
+let savedStandardQuote = null, quoteUpdates = 0, wrongQuoteCompany = false;
 let row, authorized = true, sent = [], quotes = 0, updates = 0, badPdf = false, smtpError = false;
 const pool = { request() { return { input() { return this; }, async query(sql) { if (sql.includes('Firma_Adi')) return { recordset: [{ Firma_Adi: 'Test Firma' }] }; updates++; return { recordset: [], rowsAffected: [1] }; } }; } };
 const route = compile('app/api/unique-talep/[id]/route.ts', {
@@ -25,8 +26,11 @@ const route = compile('app/api/unique-talep/[id]/route.ts', {
   '@/lib/crmAi': { crmAiConfig() { return {}; }, async requestCrmAnalysis() { return { answer: 'Taslak', offer: { ...offer, items: [{ serviceId: 9, quantity: 2 }] } }; } },
   '@/lib/db': { cosmoPool: Promise.resolve(pool) },
   '@/lib/settings': { async getAllSettings() { return { MAIL_USER: 'info@uniqueanalyse.com', MAIL_HOST: 'test.invalid', MAIL_PASS: 'fixture' }; } },
-  '@/app/api/teklifler/route': { async POST(req) { const body = await req.json(); assert.equal(body.musteriId, 5); assert.equal(body.satirlar[0].fiyat, 150); quotes++; return Response.json({ id: 77 }); } },
-  '@/app/api/teklifler/[id]/route': { async PUT() { return Response.json({ success: true }); } },
+  '@/app/api/teklifler/route': { async POST(req) { const body = await req.json(); assert.equal(body.musteriId, 5); assert.equal(body.satirlar[0].fiyat, 150); savedStandardQuote = body; quotes++; return Response.json({ id: 77 }); } },
+  '@/app/api/teklifler/[id]/route': {
+    async PUT(req) { savedStandardQuote = await req.json(); quoteUpdates++; return Response.json({ success: true }); },
+    async GET() { return Response.json({ header: { MusteriID: wrongQuoteCompany ? 99 : 5, Durum: 'Aktif', GenelIskonto: savedStandardQuote?.genelIskonto }, satirlar: savedStandardQuote?.satirlar || [] }); },
+  },
   '@/app/api/teklif-print/[id]/pdf/route': { async GET(req) { assert.equal(req.nextUrl.searchParams.get('hideQuoteNumber'), '1'); return badPdf ? Response.json({ error: 'pdf failure' }, { status: 500 }) : new Response('%PDF-1.7 fixture', { headers: { 'content-type': 'application/pdf' } }); } },
   '@/lib/kysSupplierMailPolicy': { mailEscape: value => value.replace(/</g, '&lt;').replace(/>/g, '&gt;') },
   nodemailer: { createTransport() { return { async sendMail(message) { if (smtpError) throw new Error('SMTP timeout'); sent.push(message); return { accepted: [message.to], rejected: [], messageId: 'sent-fixture' }; } }; } },
@@ -108,5 +112,22 @@ async function post(action, extra = {}) {
   assert.deepEqual(listed.map(r => r.id), [2, 100]); assert.equal(listed[0].status, 'Teklif Gönderildi');
   await assert.rejects(() => realStore.getUniqueRequest(101));
   assert.equal(await realStore.insertUniqueRequest({ ...fixture(), source: 'deleted-source' }), false);
+  row = fixture();
+  const standardDraft = { musteriId: 999, kisaAciklama: 'Standart teklif', kdvOran: 10, genelIskonto: 20, satirlar: [{ hizmetId: 9, hizmetAdi: 'Özel hizmet adı', adet: 2, fiyat: 150, paraBirimi: 'TRY', iskonto: 15 }] };
+  const createdBefore = quotes;
+  assert.equal((await post('quote-save', { quote: standardDraft })).status, 200);
+  assert.equal(row.quoteId, 77); assert.equal(row.quoteSource, 'standard'); assert.equal(quotes, createdBefore + 1);
+  assert.equal(savedStandardQuote.musteriId, 5, 'Request company is authoritative');
+  assert.equal(savedStandardQuote.genelIskonto, 20); assert.equal(savedStandardQuote.kdvOran, 10); assert.equal(savedStandardQuote.satirlar[0].iskonto, 15);
+  assert.equal(savedStandardQuote.satirlar[0].hizmetAdi, 'Özel hizmet adı');
+  assert.equal((await post('quote-save', { quote: { ...standardDraft, satirlar: [{ ...standardDraft.satirlar[0], fiyat: 0 }] } })).status, 200);
+  assert.equal(quotes, createdBefore + 1, 'Editing reuses the linked quote'); assert.equal(savedStandardQuote.satirlar[0].fiyat, 0);
+  const updatedBefore = quoteUpdates, snapshot = JSON.stringify(savedStandardQuote), sentBefore = sent.length;
+  assert.equal((await post('quote-save', { quote: { ...standardDraft, genelIskonto: 101 } })).status, 400);
+  wrongQuoteCompany = true; assert.equal((await post('send')).status, 400); assert.equal(sent.length, sentBefore); wrongQuoteCompany = false;
+  assert.equal((await post('send', { offer: { ...offer, items: [] } })).status, 200);
+  assert.equal(quoteUpdates, updatedBefore, 'Sending must not rewrite standard quote discounts or lines');
+  assert.equal(JSON.stringify(savedStandardQuote), snapshot); assert.equal(sent.length, sentBefore + 1);
+  console.log('PASS: standard quote link, fixed company, editable names, zero prices, row/general discounts and VAT preserved, update reuse, and PDF email without rewriting quote.');
   console.log('PASS: soft deletion/filtering/deduplication, newest-first sorting, manual statuses, Tahoma/CID signature, classification, auth, version conflict, company, catalog price, quote reuse, PDF failure, signed PDF email, sent status and duplicate/uncertain send protection. No external calls.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
