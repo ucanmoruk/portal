@@ -41,3 +41,22 @@ assert.equal(missingMember.items.length, 0, "Eksik paket kısmen fiyatlandırıl
 assert.equal(missingMember.warnings.length, 1);
 console.log("PASS: CRM catalog pricing, missing services/prices, quantities, editable draft validation, and all five Spektrotek statuses.");
 console.log("PASS: reply template persistence, package expansion, quantities, currencies, product scope, sample/duration, missing package prices.");
+// Manual quote composition may start with unpriced catalog services; AI hydration keeps its strict defaults.
+const manualCatalog = [
+  { ID: 11, Ad: 'Sıfır fiyatlı hizmet', Fiyat: 0, ParaBirimi: 'TRY', Metot: '', Akreditasyon: '' },
+  { ID: 12, Ad: 'Fiyatı tanımlanmamış hizmet', Fiyat: null, ParaBirimi: 'TRY', Metot: '', Akreditasyon: '' },
+  { ID: 13, Ad: 'Geçersiz fiyat', Fiyat: -10, ParaBirimi: 'TRY', Metot: '', Akreditasyon: '' },
+];
+const manualInput = { recipient: 'Test', email: '', subject: 'Teklif', warnings: [], items: manualCatalog.map(service => ({ serviceId: service.ID, quantity: 1, products: [] })) };
+const manualOffer = hydrateCrmOffer(manualInput, manualCatalog, [], { allowUnpriced: true });
+assert.deepEqual(manualOffer.items.map(line => line.serviceId), [11, 12]);
+assert.deepEqual(manualOffer.items.map(line => line.price), [0, 0]);
+assert.ok(manualOffer.warnings.some(note => note.includes('Liste fiyatı yok')));
+assert.ok(CrmOfferEdit.safeParse({ ...manualOffer, items: manualOffer.items.map(line => ({ ...line, name: 'Teklife özel hizmet adı' })) }).success);
+assert.deepEqual(hydrateCrmOffer(manualInput, manualCatalog).items.map(line => line.serviceId), [11]);
+const manualPackage = hydrateCrmOffer({ ...manualInput, items: [], packages: [{ packageId: 20, quantity: 2, products: [] }] }, manualCatalog, [{ ID: 20, Ad: 'Manuel paket', serviceIds: [11, 12] }], { allowUnpriced: true });
+assert.equal(manualPackage.items.length, 2);
+assert.ok(manualPackage.items.every(line => line.price === 0 && line.quantity === 2));
+console.log('PASS: manual zero/unpriced service and package addition; custom quote names; negative catalog price rejection; AI defaults retained.');
+
+assert.ok(!CrmOfferEdit.safeParse({ ...manualOffer, items: [{ ...manualOffer.items[0], name: "   " }] }).success);
