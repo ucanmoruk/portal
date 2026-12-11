@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
-const { PDFDocument, rgb } = require('pdf-lib');
+const { PDFDocument, PDFName, rgb } = require('pdf-lib');
 function load(file, mocks = {}) {
   const mod = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8').replaceAll('import.meta.url', JSON.stringify(require('node:url').pathToFileURL(path.resolve(file)).href)), { compilerOptions: {
@@ -50,7 +50,24 @@ function load(file, mocks = {}) {
   attachment.addPage([595, 842]).drawText('ATTACHMENT CONTENT', { x: 50, y: 400 });
   for (const english of [false, true]) {
     const merged = await merge.mergeEkPdf(Buffer.from(await cover.save()), Buffer.from(await attachment.save()), english);
-    assert.equal((await PDFDocument.load(merged)).getPageCount(), 2);
+    const mergedDoc = await PDFDocument.load(merged);
+    assert.equal(mergedDoc.getPageCount(), 2);
+    assert.ok(mergedDoc.context.enumerateIndirectObjects().some(([, object]) =>
+      object.get?.(PDFName.of('FontName'))?.toString().includes('TTInterphasesPro-Bd')),
+    'Page numbering must embed the report template bold font, not Helvetica');
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const parsed = await pdfjs.getDocument({ data: new Uint8Array(merged), useSystemFonts: true }).promise;
+    try {
+      for (let number = 1; number <= parsed.numPages; number++) {
+        const content = await (await parsed.getPage(number)).getTextContent();
+        const label = content.items.find(item => item.str.startsWith(english ? 'Page:' : 'Sayfa:'));
+        assert.ok(label, 'Every page must have a page number');
+        assert.equal(label.transform[0], 7.5, 'Match the template 10px font size');
+        assert.equal(label.transform[5], 28.17, 'Match the template footer baseline');
+        assert.ok(Math.abs(label.transform[4] + label.width - (595 - 8 * 72 / 25.4)) < 0.1,
+          'Match the template 8mm right inset');
+      }
+    } finally { await parsed.destroy(); }
     const { PDFParse } = require('pdf-parse');
     const parser = new PDFParse({ data: new Uint8Array(merged) });
     try {

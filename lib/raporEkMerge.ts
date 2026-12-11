@@ -1,4 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, pushGraphicsState, popGraphicsState } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { getRaporEk } from "@/lib/raporEk";
 import { isDigerFormat } from "@/lib/formatUtil";
 
@@ -10,6 +13,13 @@ export async function mergeEkPdf(baseBuf: Buffer, ekBuf: Buffer, english = false
   const ek = await PDFDocument.load(ekBuf);
   if (!base.getPageCount() || !ek.getPageCount()) throw new Error("Rapor veya ek PDF boş.");
   const font = await base.embedFont(StandardFonts.Helvetica);
+  base.registerFontkit(fontkit);
+  // GenelReport .sag-alt: TT Interphases Pro Bold, 10 CSS px (7.5 pt),
+  // #555, right aligned inside the page's 8 mm footer inset.
+  const pageNumberFont = await base.embedFont(
+    readFileSync(path.join(process.cwd(), "app/fonts/TT_Interphases_Pro_Bold.otf")),
+    { subset: false },
+  );
   const first = frame.getPage(0);
   const { width, height } = first.getSize();
   const headerBottom = height - 190;
@@ -19,9 +29,12 @@ export async function mergeEkPdf(baseBuf: Buffer, ekBuf: Buffer, english = false
   const total = base.getPageCount() + ek.getPageCount();
   const numberPage = (page: ReturnType<typeof base.getPage>, index: number) => {
     const w = page.getWidth();
-    page.drawRectangle({ x: w - 150, y: 14, width: 130, height: 20, color: rgb(1, 1, 1) });
+    page.drawRectangle({ x: w - 150, y: 23, width: 130, height: 12, color: rgb(1, 1, 1) });
     const label = `${english ? "Page" : "Sayfa"}: ${index} / ${total}`;
-    page.drawText(label, { x: w - 23 - font.widthOfTextAtSize(label, 8), y: 22, size: 8, font });
+    page.drawText(label, {
+      x: w - (8 * 72 / 25.4) - pageNumberFont.widthOfTextAtSize(label, 7.5),
+      y: 28.17, size: 7.5, font: pageNumberFont, color: rgb(1 / 3, 1 / 3, 1 / 3),
+    });
   };
   base.getPages().forEach((page, index) => numberPage(page, index + 1));
   for (const source of ek.getPages()) {

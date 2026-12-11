@@ -19,10 +19,10 @@ const nextConfig: NextConfig = {
     "/api/eurolab/validations/[id]/pdf": ["./node_modules/@sparticuz/chromium/bin/**/*"],
     // Rapor Takip — imzalı PDF indirme ve toplu mail (her ikisi de Chromium ile
     // PDF render eder). Binary'nin serverless paketine dahil edilmesi şart.
-    "/api/rapor-takip/**": ["./node_modules/@sparticuz/chromium/bin/**/*"],
-    "/api/rapor-takip/[nkrId]/imzali-pdf": ["./node_modules/@sparticuz/chromium/bin/**/*"],
-    "/api/rapor-takip/[nkrId]/yayinla": ["./node_modules/@sparticuz/chromium/bin/**/*"],
-    "/api/rapor-takip/mail-gonder": ["./node_modules/@sparticuz/chromium/bin/**/*"],
+    "/api/rapor-takip/**": ["./node_modules/@sparticuz/chromium/bin/**/*", "./app/fonts/TT_Interphases_Pro_Bold.otf"],
+    "/api/rapor-takip/[nkrId]/imzali-pdf": ["./node_modules/@sparticuz/chromium/bin/**/*", "./app/fonts/TT_Interphases_Pro_Bold.otf"],
+    "/api/rapor-takip/[nkrId]/yayinla": ["./node_modules/@sparticuz/chromium/bin/**/*", "./app/fonts/TT_Interphases_Pro_Bold.otf"],
+    "/api/rapor-takip/mail-gonder": ["./node_modules/@sparticuz/chromium/bin/**/*", "./app/fonts/TT_Interphases_Pro_Bold.otf"],
     // DOCX şablonları — public/ dizininden okunduğunda serverless paketine
     // dahil edilmeleri gerekir, aksi halde production'da template bulunamaz.
     "/api/eurolab/rawdata/[id]/docx": ["./public/templates/**/*"],
