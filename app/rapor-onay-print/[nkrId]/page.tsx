@@ -12,6 +12,8 @@ import { loadRaporViewData } from "@/lib/raporViewData";
 import { isDigerFormat } from "@/lib/formatUtil";
 import { cosmoPool } from "@/lib/db";
 import { loadRaporAnnexPages } from "@/lib/raporEkRaster";
+import { getRaporEk } from "@/lib/raporEk";
+import AnnexPreview from "./AnnexPreview";
 
 export const metadata = { title: "Analiz Raporu — Onay Önizleme" };
 
@@ -82,8 +84,10 @@ export default async function RaporOnayPrintPage({
   const annexPages = isDigerFormat(format)
     ? await loadRaporAnnexPages(await cosmoPool, nkrIdNum, format)
     : undefined;
+  const screenAnnex = !isDigerFormat(format) ? await getRaporEk(await cosmoPool, nkrIdNum, format) : null;
 
   return (
+    <>
     <ReportComponent
       nkrId={nkrIdNum}
       format={format}
@@ -96,5 +100,7 @@ export default async function RaporOnayPrintPage({
       karekod={data.karekod}
       annexPages={annexPages}
     />
+    {screenAnnex && <AnnexPreview nkrId={nkrIdNum} format={format} version={screenAnnex.ekUrl} />}
+    </>
   );
 }

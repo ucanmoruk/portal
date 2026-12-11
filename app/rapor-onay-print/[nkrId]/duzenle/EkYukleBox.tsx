@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import AnnexPreview from "../AnnexPreview";
+import { isEnglishFormat } from "../formats/reportLocale";
 
 type Ek = { ekUrl: string; ekToken: string | null } | null;
 
@@ -23,6 +25,7 @@ export default function EkYukleBox({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const annexLabel = isEnglishFormat(format) ? "Annex-1" : "Ek-1";
   const base = `/api/rapor-takip/${nkrId}/ek-yukle?format=${encodeURIComponent(format)}`;
 
   useEffect(() => {
@@ -57,7 +60,7 @@ export default function EkYukleBox({
   };
 
   const remove = async () => {
-    if (!window.confirm("Ek-1 PDF kaldırılsın mı?")) return;
+    if (!window.confirm(`${annexLabel} PDF kaldırılsın mı?`)) return;
     setBusy(true); setError("");
     try {
       const r = await fetch(base, { method: "DELETE" });
@@ -84,14 +87,14 @@ export default function EkYukleBox({
 
   return (
     <div style={box}>
-      <div style={{ fontWeight: 700, fontSize: 14 }}>📎 Ek-1 PDF · {raporNo || `Kayıt ${nkrId}`} · {format}</div>
+      <div style={{ fontWeight: 700, fontSize: 14 }}>📎 {annexLabel} PDF · {raporNo || `Kayıt ${nkrId}`} · {format}</div>
       <div style={{ fontSize: 12, color: "#6e6e73", flex: 1, minWidth: 200 }}>
         PDF, raporun sonuna rapor numarası ve sayfa bilgileriyle eklenir.
       </div>
 
       {ek?.ekUrl ? (
         <>
-          <a href={ek.ekUrl} target="_blank" rel="noopener noreferrer"
+          <a href={`${base}&preview=1`} target="_blank" rel="noopener noreferrer"
             style={{ fontSize: 13, color: "#0071e3", textDecoration: "none", fontWeight: 600 }}>
             ✓ Yüklü — Görüntüle
           </a>
@@ -114,6 +117,7 @@ export default function EkYukleBox({
       />
       {locked && <span style={{ fontSize: 12, color: "#c06800" }}>Rapor kilitli — değişiklik için revize edin.</span>}
       {error && <span style={{ fontSize: 12, color: "#c00" }}>{error}</span>}
+      {ek?.ekUrl && <div style={{ width: "100%" }}><AnnexPreview nkrId={nkrId} format={format} version={ek.ekUrl} /></div>}
     </div>
   );
 }

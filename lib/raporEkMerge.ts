@@ -4,7 +4,7 @@ import { isDigerFormat } from "@/lib/formatUtil";
 
 // Ek sayfaları, raporun kendi logo/üst bilgi ve doküman alt bilgisini taşır.
 // Dosya adı belgeye yazılmaz. Birleştirme dijital imzadan önce yapılır.
-export async function mergeEkPdf(baseBuf: Buffer, ekBuf: Buffer): Promise<Buffer> {
+export async function mergeEkPdf(baseBuf: Buffer, ekBuf: Buffer, english = false): Promise<Buffer> {
   const base = await PDFDocument.load(baseBuf);
   const frame = await PDFDocument.load(baseBuf);
   const ek = await PDFDocument.load(ekBuf);
@@ -20,7 +20,7 @@ export async function mergeEkPdf(baseBuf: Buffer, ekBuf: Buffer): Promise<Buffer
   const numberPage = (page: ReturnType<typeof base.getPage>, index: number) => {
     const w = page.getWidth();
     page.drawRectangle({ x: w - 150, y: 14, width: 130, height: 20, color: rgb(1, 1, 1) });
-    const label = `Sayfa: ${index} / ${total}`;
+    const label = `${english ? "Page" : "Sayfa"}: ${index} / ${total}`;
     page.drawText(label, { x: w - 23 - font.widthOfTextAtSize(label, 8), y: 22, size: 8, font });
   };
   base.getPages().forEach((page, index) => numberPage(page, index + 1));
@@ -30,7 +30,7 @@ export async function mergeEkPdf(baseBuf: Buffer, ekBuf: Buffer): Promise<Buffer
     const page = base.addPage([width, height]);
     page.drawPage(header, { x: 0, y: headerBottom, width, height: height - headerBottom });
     page.drawPage(footer, { x: 0, y: 0, width, height: footerTop });
-    page.drawText("EK-1", { x: 23, y: headerBottom - 18, size: 11, font });
+    page.drawText(english ? "Annex-1" : "Ek-1", { x: 23, y: headerBottom - 18, size: 11, font });
     const contentBottom = footerTop + 18;
     const contentHeight = headerBottom - 35 - contentBottom;
     const scale = Math.min((width - 80) / embedded.width, contentHeight / embedded.height);
@@ -74,5 +74,5 @@ export async function maybeMergeEk(
     throw new Error(`Ek-1 PDF birleştirilemedi: ${e instanceof Error ? e.message : "bilinmeyen hata"}`);
   }
 
-  return mergeEkPdf(baseBuf, ekBuf);
+  return mergeEkPdf(baseBuf, ekBuf, format.trim().toLowerCase().endsWith("en"));
 }

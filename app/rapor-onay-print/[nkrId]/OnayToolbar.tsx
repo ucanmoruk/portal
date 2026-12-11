@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import EkYukleBox from "./duzenle/EkYukleBox";
 import QRCode from "qrcode";
 import { isChallengeFormat } from "@/lib/challengeImport";
@@ -56,6 +57,7 @@ function sanitizeFileNamePart(value: unknown) {
 }
 
 export default function OnayToolbar({ nkrId, format, initialOnay, raporNo, sampleName, sampleNameEn }: Props) {
+  const router = useRouter();
   const [onay] = useState<OnayInfo | null>(initialOnay);
   const [canApprove, setCanApprove] = useState<boolean | null>(null);
   const [canRecall, setCanRecall] = useState(false);
@@ -380,7 +382,7 @@ export default function OnayToolbar({ nkrId, format, initialOnay, raporNo, sampl
       </div>
 
       {showEk && <div className="onay-toolbar"><EkYukleBox nkrId={nkrId} raporNo={raporNo} format={format} locked={onaylandi || !canApprove}
-        onChanged={() => { setEkVersion(v => v + 1); setShowMerged(true); }} /></div>}
+        onChanged={() => { setEkVersion(v => v + 1); router.refresh(); }} /></div>}
       {showMerged && <div className="onay-toolbar" style={{ padding: 16 }}>
         <iframe key={ekVersion} title="Ek dahil rapor PDF önizlemesi" src={`/api/rapor-takip/${nkrId}/imzali-pdf?format=${encodeURIComponent(format)}&preview=1`}
           style={{ width: "100%", height: "80vh", border: "1px solid #ddd" }} />

@@ -37,10 +37,30 @@ function load(file, mocks = {}) {
   let dark = 0;
   for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 100 && pixels[i + 1] < 100 && pixels[i + 2] < 100) dark++;
   assert.ok(dark > 500, `Missing widget appearance: ${dark} dark pixels`);
-  const merge = load('lib/raporEkMerge.ts', { '@/lib/raporEk': {}, '@/lib/formatUtil': load('lib/formatUtil.ts') });
+  require('./register-local-ts.cjs');
+  const merge = require('../lib/raporEkMerge.ts');
   const base = Buffer.from('template already contains raster annexes');
   assert.strictEqual(await merge.maybeMergeEk({}, base, 1, 'DigerEn'), base);
   assert.strictEqual(await merge.maybeMergeEk({}, base, 1, 'Diğer'), base);
+  // General reports merge their attachments separately; language must reach
+  // both the annex heading and the page numbering in the exported PDF.
+  const cover = await PDFDocument.create();
+  cover.addPage([595, 842]).drawText('REPORT COVER', { x: 50, y: 790 });
+  const attachment = await PDFDocument.create();
+  attachment.addPage([595, 842]).drawText('ATTACHMENT CONTENT', { x: 50, y: 400 });
+  for (const english of [false, true]) {
+    const merged = await merge.mergeEkPdf(Buffer.from(await cover.save()), Buffer.from(await attachment.save()), english);
+    assert.equal((await PDFDocument.load(merged)).getPageCount(), 2);
+    const { PDFParse } = require('pdf-parse');
+    const parser = new PDFParse({ data: new Uint8Array(merged) });
+    try {
+      const { text } = await parser.getText();
+      assert.ok(text.includes(english ? 'Annex-1' : 'Ek-1'));
+      assert.ok(text.includes(english ? 'Page: 2 / 2' : 'Sayfa: 2 / 2'));
+      assert.ok(text.includes('ATTACHMENT CONTENT'));
+      if (english) assert.ok(!text.includes('Ek-1') && !text.includes('Sayfa:'));
+    } finally { await parser.destroy(); }
+  }
   if (process.argv.includes('--pdf')) {
     const input = process.argv.find(arg => arg.startsWith('--source='));
     const annexPages = input ? await raster.rasterizeAnnexPdf(fs.readFileSync(input.slice(9))) : images;

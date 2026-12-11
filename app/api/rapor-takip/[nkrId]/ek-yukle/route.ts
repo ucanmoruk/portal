@@ -32,6 +32,23 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const workspaceError = await checkNumuneWorkspace(pool, request, Number(nkrId));
     if (workspaceError) return workspaceError;
   const ek = await getRaporEk(pool, nkrIdNum, format);
+  if (request.nextUrl.searchParams.get("preview") === "1") {
+    if (!ek?.ekUrl) return Response.json({ error: "Ek bulunamadı." }, { status: 404 });
+    try {
+      const response = await fetch(ek.ekUrl, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const pdf = new Uint8Array(await response.arrayBuffer());
+      if (Buffer.from(pdf.subarray(0, 5)).toString("latin1") !== "%PDF-") throw new Error("Geçersiz PDF");
+      return new Response(pdf, { headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": 'inline; filename="annex.pdf"',
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      } });
+    } catch {
+      return Response.json({ error: "Ek PDF önizlemesi yüklenemedi." }, { status: 502 });
+    }
+  }
   return Response.json({ ek });
 }
 
