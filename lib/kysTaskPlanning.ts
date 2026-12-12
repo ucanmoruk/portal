@@ -1,4 +1,4 @@
-export const TASK_CATEGORIES = ["Rutin", "Satış", "Rutin Dışı", "Günlük kontrol", "Kalite", "Stabilite", "Challenge"];
+export const TASK_CATEGORIES = ["Rutin", "Satış", "Rutin Dışı", "Günlük kontrol", "Kalite", "Stabilite", "Challenge", "İçerik"];
 
 export const normalizeTaskStatus = (status: string) => ["Atandı", "Kabul Edildi"].includes(status) ? "Başladı" : status;
 export const isMultiDayTask = (task: { baslangicTarihi?: string | null; bitisTarihi?: string | null; terminTarihi?: string | null }) =>
