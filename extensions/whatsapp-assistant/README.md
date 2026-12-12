@@ -18,12 +18,18 @@ Eklenti yalnız WhatsApp Web ve Portal alan adlarına erişir. Çerez veya depol
 
 Portal'a erişim bir Portal sekmesindeki içerik betiği üzerinden aynı kaynaklı HTTP isteğiyle gerçekleşir. Arka plan yalnız üç sabit işlemi iletir; keyfi URL veya dış web sayfası mesajı kabul etmez. Sunucu her işlemde oturum ve `iletisim.unique-talep` yetkisini doğrular. Eklenti mağazasına yükleme veya otomatik kurulum yapılmaz.
 
-Kaydın source anahtarı sohbet + seçili mesaj kimlik/metinlerinden türetilir. Aynı seçim tekrarlandığında yeni kayıt açılmaz; farklı bilgilerle tekrar veya silinen kaydın geri açılması 409 ile durur. Farklı/örtüşen mesaj seçimleri ayrı talepler olabilir. Telefon doğrulanmış numara değildir; kullanıcı girer. Eksik e-posta uydurulmaz. Kayıtta kanal, kişi, telefon ve mesaj yönü/tarih etiketleri açıklamada saklanır. İlk durum Bekliyor; e-posta/teklif gönderilmez.
+Kaydın source anahtarı sohbet + seçili mesaj kimlik/metinlerinden türetilir. Aynı seçim tekrarlandığında yeni kayıt açılmaz; farklı bilgilerle tekrar veya silinen kaydın geri açılması 409 ile durur. Farklı/örtüşen mesaj seçimleri ayrı talepler olabilir. Telefon, sohbet başlığından/eski kişi kimliğinden veya WhatsApp kişi bilgisinin telefon bölümünden otomatik doldurulur; kullanıcı düzenleyebilir. @lid kimlikleri ve grup katılımcılarının numaraları telefon olarak kullanılmaz. Elle değiştirilen alanın üzerine yazılmaz. Eksik e-posta uydurulmaz. Kayıtta kanal, kişi, telefon ve mesaj yönü/tarih etiketleri açıklamada saklanır. İlk durum Bekliyor; e-posta/teklif gönderilmez.
 
 WhatsApp'ın genel DOM yapısını kullanır; özel WhatsApp API'lerine veya oturum bilgilerine erişmez. DOM değişiklikleri mesaj okumayı veya yazma alanına aktarmayı etkileyebilir. Kimlik okunamazsa işlem durur. Okunmuş/teslim edilmiş mesaj durumunu doğrulamaz. Ses, görsel, dosya, arşiv ve kapalı sohbetler işlenmez. Tüm hesabı arka planda taramaz.
 
 ## Geliştirme ve doğrulama
 
-`node scripts/test-whatsapp-assistant.cjs` sentetik API/AI/veritabanı ve mesajlaşma testlerini çalıştırır. `node scripts/whatsapp-assistant-fixture.cjs` yerel, sentetik UI demosunu 4319 portunda açar. Demo gerçek WhatsApp bağlantısı değildir. `node scripts/package-whatsapp-extension.cjs` yalnız listelenen altı dosyayı `public/downloads/portal-whatsapp-asistan.zip` içine paketler; her eklenti değişikliğinden sonra tekrar çalıştırın.
+`node scripts/test-whatsapp-assistant.cjs` sentetik API/AI/veritabanı ve mesajlaşma testlerini çalıştırır. `node scripts/whatsapp-assistant-fixture.cjs` yerel, sentetik UI demosunu 4319 portunda açar. Demo gerçek WhatsApp bağlantısı değildir. `node scripts/package-whatsapp-extension.cjs` yalnız listelenen yedi dosyayı `public/downloads/portal-whatsapp-asistan.zip` içine paketler; her eklenti değişikliğinden sonra tekrar çalıştırın.
 
 Yerel API testi için manifestteki Portal eşleşmesini ve background.js PORTAL sabitini aynı localhost adresine uyarlayan ayrı bir geliştirme kopyası kullanın; üretim paketi HTTPS Portal'a sabitlenmiştir.
+
+## 0.2.0 düzeltmesi
+
+Güncel WhatsApp Web’in `conv-msg-*` metin mesajları ve opak mesaj kimlikleri desteklenir. Mesaj yönü eski sınıflar, kuyruk, durum ve flex hizalamasından okunur. Alıntılar ve bağlantı önizlemeleri ayrı mesaj sayılmaz. Aynı adlı farklı sohbetlerde ortak mesaj kimliği yoksa seçim ve taslak sıfırlanır. `Yeniden tara` düğmesi mesajları yeniden okur. Panel açıkken eksik telefon bilgisi için kişi bilgisi açılır; kullanıcı o panelle etkileşmediyse okuma sonunda kapatılır.
+
+DOM regresyon testi: `npm install --prefix /tmp/portal-whatsapp-dom-tests --no-audit --no-fund linkedom@0.18.15` ardından `NODE_PATH=/tmp/portal-whatsapp-dom-tests/node_modules node scripts/test-whatsapp-dom.cjs`. Sentetik mesajlar kullanılır.

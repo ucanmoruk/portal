@@ -1,7 +1,8 @@
-/* global chrome, PortalWhatsAppCore */
+/* global chrome, PortalWhatsAppCore, PortalWhatsAppDOM */
 (() => {
   if (document.getElementById("unique-whatsapp-assistant")) return;
   const core = PortalWhatsAppCore;
+  const dom = PortalWhatsAppDOM;
   const host = document.createElement("div"); host.id = "unique-whatsapp-assistant";
   host.style.cssText = "position:fixed;right:22px;bottom:22px;z-index:2147483000";
   const shadow = host.attachShadow({ mode: "open" });
@@ -15,10 +16,10 @@
     .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.list{max-height:220px;overflow:auto;border:1px solid #e2e7eb;border-radius:9px;margin-top:10px}.message{display:flex;gap:9px;padding:10px;border-bottom:1px solid #edf0f2;margin:0}.message:last-child{border:0}.message input{margin-top:5px;flex-shrink:0}.message span{min-width:0;overflow-wrap:anywhere}.message small{display:block;color:#648078}.message p{margin:2px 0;white-space:pre-wrap;font-size:12px}.consent{display:flex;align-items:start;gap:8px;font-size:12px}.consent input{margin-top:4px}a{color:#185e52}.divider{border-top:1px solid #e0e7e9;margin-top:22px;padding-top:4px}
   </style><div class="shell"><button class="launch" id="toggle" aria-expanded="false">Unique Asistan</button>
   <section class="panel" id="panel" hidden aria-label="WhatsApp yanıt asistanı">
-    <div class="head"><div><span class="eyebrow">UNIQUE ANALYSE</span><br><strong>Yanıt sizin kontrolünüzde</strong><small id="contact">Bir sohbet açın</small></div><button id="close" aria-label="Asistanı kapat">×</button></div>
+    <div class="head"><div><span class="eyebrow">UNIQUE ANALYSE · v0.2.0</span><br><strong>Yanıt sizin kontrolünüzde</strong><small id="contact">Bir sohbet açın</small></div><button id="close" aria-label="Asistanı kapat">×</button></div>
     <div class="body"><button id="connect">Portal bağlantısını kontrol et</button><p class="muted">Yalnız açık sohbette yüklenmiş metinler okunur. Yeni mesajlar sunucuya otomatik gönderilmez.</p>
     <div id="notice" class="notice" role="status" aria-live="polite">Mesaj seçin veya yerel karşılama şablonuyla başlayın.</div><a id="record" target="_blank" rel="noopener noreferrer" hidden>Kaydedilen talebi aç →</a>
-    <h2>1. Yazışmaları seçin <small id="count">(0)</small></h2><div class="row"><button id="latest">Son geleni seç</button><button id="clear">Seçimi temizle</button></div><div id="messages" class="list"></div>
+    <h2>1. Yazışmaları seçin <small id="count">(0)</small></h2><div class="row"><button id="latest">Son geleni seç</button><button id="last">Son mesajı seç</button><button id="clear">Seçimi temizle</button><button id="rescan">Yeniden tara</button></div><div id="messages" class="list"></div>
     <h2>2. Yanıtı hazırlayın</h2><button id="welcome">Karşılama şablonu</button>
     <label for="mode">Öneri türü</label><select id="mode"><option value="reply">Mesaja göre kurumsal yanıt</option><option value="rewrite">Kendi taslağımı kurumsal dile çevir</option><option value="welcome">Mesaja özel karşılama</option></select>
     <label for="intent">Nasıl cevap vermek istiyorsunuz?</label><textarea id="intent" maxlength="2000" placeholder="Örn. Ürün sayısını ve istenen analizleri soralım."></textarea>
@@ -29,6 +30,7 @@
     <label for="company">Firma / müşteri adı</label><input id="company" maxlength="300">
     <label for="name">Yetkili</label><input id="name" maxlength="200">
     <label for="phone">Telefon (isteğe bağlı)</label><input id="phone" maxlength="50" type="tel">
+    <small id="phone-hint" class="muted">Sohbetin telefon numarası otomatik okunur.</small><br><button id="phone-read">Telefonu kişi bilgisinden al</button>
     <label for="email">E-posta (isteğe bağlı)</label><input id="email" maxlength="320" type="email">
     <label for="subject">Talep konusu</label><input id="subject" maxlength="500">
     <label for="category">Talep türü</label><select id="category"><option>Fiyat Teklifi</option><option>Analiz Talebi</option><option>Bilgi Talebi</option><option>Diğer</option></select>
@@ -38,31 +40,13 @@
   document.documentElement.appendChild(host);
   const $ = id => shadow.getElementById(id);
   let chat = null, messages = [], selected = new Set(), signature = "", busy = false, revision = 0;
+  let epoch = 0, phoneAttempt = -1, phoneEdited = false, phoneLoading = false;
   function notify(text, error = false) { $("notice").textContent = text; $("notice").classList.toggle("error", error); }
   function readChat() {
-    const main = document.querySelector("#main");
-    if (!main) return null;
-    const title = main.querySelector('header [data-testid="conversation-info-header-chat-title"]') || main.querySelector("header span[title]");
-    const name = (title?.getAttribute("title") || title?.textContent || "").trim();
-    if (!name) return null;
-    const firstId = main.querySelector("[data-id]")?.getAttribute("data-id") || "";
-    // A stable WhatsApp chat identifier is required to prevent same-name chat mixups.
-    if (!/^(?:true|false)_.+?_/.test(firstId)) return null;
-    return { main, name, key: core.chatKey(name, firstId) };
+    return dom.readChat(document);
   }
   function readMessages(current) {
-    const seen = new Set();
-    return [...current.main.querySelectorAll(".message-in,.message-out")].map(row => {
-      const container = row.closest("[data-id]") || row.querySelector("[data-id]");
-      const id = container?.getAttribute("data-id");
-      if (!id || seen.has(id)) return null;
-      seen.add(id);
-      const textNodes = [...row.querySelectorAll(".selectable-text")].filter(n => !n.parentElement?.closest(".selectable-text") && !n.closest('[data-testid="quoted-message"]'));
-      const text = textNodes.map(n => n.innerText).filter(Boolean).join("\n").trim();
-      if (!text) return null;
-      return { id, direction: row.classList.contains("message-out") ? "outgoing" : "incoming", text,
-        timestamp: (row.querySelector("[data-pre-plain-text]")?.getAttribute("data-pre-plain-text") || row.getAttribute("data-pre-plain-text") || "").slice(0, 100) };
-    }).filter(Boolean).slice(-60);
+    return dom.readMessages(current);
   }
   function resetDraft() { revision++; $("draft").value = ""; $("consent").checked = false; $("record").hidden = true; }
   function renderMessages() {
@@ -81,13 +65,16 @@
   }
   function refresh() {
     const current = readChat();
-    if (!core.sameChat(chat, current) || chat?.main !== current?.main) {
+    if ((!dom.sameChat(chat, current) && (chat || current)) || chat?.main !== current?.main) {
       chat = current; selected.clear(); messages = []; signature = ""; resetDraft();
+      epoch++; phoneEdited = false; phoneAttempt = -1;
       for (const id of ["intent", "company", "name", "phone", "email", "subject"]) $(id).value = "";
       $("contact").textContent = chat ? chat.name : "Kimliği doğrulanabilen bir sohbet açın";
-      if (chat) { $("company").value = chat.name; $("name").value = chat.name; $("subject").value = `WhatsApp · ${chat.name}`; }
-      notify(chat ? "Sohbet açıldı. İşlemek istediğiniz mesajları seçin." : "Sohbet kimliği okunamıyor. Bir metin sohbeti açın; gerekirse WhatsApp Web’i yenileyin.");
+      if (chat) { $("company").value = chat.name; $("name").value = chat.name; $("phone").value = chat.phone; $("subject").value = `WhatsApp · ${chat.name}`; }
+      $("phone-hint").textContent = chat?.phone ? "Telefon sohbet bilgisinden alındı. Düzenleyebilirsiniz." : "Telefon kişi bilgisinden okunacak.";
+      notify(chat ? "Sohbet açıldı. İşlemek istediğiniz mesajları seçin." : "Açık bir metin sohbeti bulunamadı. Bir sohbet açıp Yeniden tara’ya basın.");
     }
+    else chat = current;
     const next = chat ? readMessages(chat) : [], nextSignature = JSON.stringify(next);
     if (signature !== nextSignature) {
       const previousSelection = JSON.stringify(messages.filter(m => selected.has(m.id)));
@@ -98,10 +85,11 @@
       renderMessages();
       if (newIncoming && !busy) notify("Yeni gelen mesajlar var. İlgili mesajı seçip karşılama veya yanıt hazırlayabilirsiniz.");
     }
+    if (chat && !$("panel").hidden && !$("phone").value && !phoneEdited && phoneAttempt !== epoch && !phoneLoading) void readPhone();
   }
   function context() {
     refresh();
-    if (!core.sameChat(chat, readChat())) throw new Error("Sohbet değişti. Mesajları yeniden seçin.");
+    if (!dom.sameChat(chat, readChat())) throw new Error("Sohbet değişti. Mesajları yeniden seçin.");
     if (!chat) throw new Error("Önce bir WhatsApp sohbeti açın.");
     return { chatKey: chat.key, contact: chat.name, messages: core.checkedMessages(messages, selected) };
   }
@@ -117,11 +105,65 @@
     try { await task(); } catch (error) { notify(error.message || "İşlem tamamlanamadı.", true); }
     finally { busy = false; for (const el of shadow.querySelectorAll("button,input,textarea,select")) el.disabled = false; }
   }
+  async function readPhone(force = false) {
+    if (phoneLoading || !chat || (!force && phoneEdited)) return;
+    const original = chat, started = epoch;
+    phoneLoading = true; phoneAttempt = started;
+    let opened = false, touched = false, drawer;
+    const touch = event => { if (event.isTrusted && event.target.closest?.('[data-testid="drawer-right"]')) touched = true; };
+    document.addEventListener("pointerdown", touch, true);
+    try {
+      if (original.isGroup) { $("phone-hint").textContent = "Grup sohbetinden kişi telefonu alınmaz. İlgili kişinin numarasını elle girebilirsiniz."; return; }
+      if (!force && $("phone").value) return;
+      $("phone-hint").textContent = "Kişi bilgisinden telefon okunuyor…";
+      const candidate = document.querySelector('[data-testid="drawer-right"]');
+      const existing = candidate && candidate.getBoundingClientRect().width > 0 ? candidate : null;
+      if (existing) {
+        // Do not open over search/media/group details or consume a stale contact drawer.
+        const name = existing.querySelector('[data-testid="business-top-card-name-title"]')?.textContent?.trim();
+        if (!dom.contactDrawer(document) || !name || name !== original.name) return;
+      } else {
+        const button = original.main.querySelector('[data-testid="conversation-info-header-button"]');
+        if (!button) return;
+        opened = true; button.click();
+      }
+      const value = await new Promise(resolve => {
+        let observer, timer;
+        const finish = value => { observer?.disconnect(); clearTimeout(timer); resolve(value); };
+        const scan = () => {
+          if (epoch !== started || !dom.sameChat(original, readChat())) return finish("");
+          drawer = document.querySelector('[data-testid="drawer-right"]');
+          const number = dom.drawerPhone(document);
+          if (number) finish(number);
+        };
+        observer = new MutationObserver(scan); observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+        timer = setTimeout(() => finish(""), 5000); scan();
+      });
+      if (started === epoch && dom.sameChat(original, readChat()) && !phoneEdited && value) {
+        $("phone").value = value;
+        $("phone-hint").textContent = "Telefon kişi bilgisinden alındı. Düzenleyebilirsiniz.";
+      }
+    } catch {
+      if (started === epoch) $("phone-hint").textContent = "Telefon bilgisi okunamadı. Elle girebilirsiniz.";
+    } finally {
+      document.removeEventListener("pointerdown", touch, true);
+      if (opened && !touched && started === epoch && dom.sameChat(original, readChat()) && drawer?.isConnected) {
+        drawer.querySelector('button[aria-label="Kapat"],button[aria-label="Close"]')?.click();
+      }
+      if (started === epoch && !$("phone").value && !original.isGroup) $("phone-hint").textContent = "Numara okunamadı; açık kişi bilgisi panelini kapatıp tekrar deneyebilir veya elle girebilirsiniz.";
+      phoneLoading = false;
+      if (started !== epoch) queueMicrotask(refresh);
+    }
+  }
   function toggle(open) { $("panel").hidden = !open; $("toggle").setAttribute("aria-expanded", String(open)); if (open) refresh(); }
   $("toggle").onclick = () => toggle($("panel").hidden); $("close").onclick = () => toggle(false);
   $("connect").onclick = () => run(async () => { const res = await request("status"); notify(`${res.user} · Unique Talep bağlantısı hazır.`); });
-  $("latest").onclick = () => { refresh(); const last = messages.filter(m => m.direction === "incoming").at(-1); if (!last) return notify("Gelen metin mesajı bulunamadı.", true); selected = new Set([last.id]); resetDraft(); renderMessages(); };
+  $("latest").onclick = () => { refresh(); const last = messages.filter(m => m.direction === "incoming").at(-1); if (!last) return notify(messages.length ? "Bu sohbette yalnızca giden mesajlar var. Son mesajı seç düğmesini kullanabilir veya listedeki kutuları işaretleyebilirsiniz." : "Gelen metin mesajı bulunamadı.", !messages.length); selected = new Set([last.id]); resetDraft(); renderMessages(); };
+  $("last").onclick = () => { refresh(); const last = messages.at(-1); if (!last) return notify("Seçilebilecek metin mesajı bulunamadı.", true); selected = new Set([last.id]); resetDraft(); renderMessages(); notify(last.direction === "incoming" ? "Son gelen mesaj seçildi." : "Son giden mesaj seçildi. Talebe kaydetmeden önce seçiminizi kontrol edin."); };
   $("clear").onclick = () => { selected.clear(); resetDraft(); renderMessages(); };
+  $("rescan").onclick = () => { refresh(); notify(chat ? `${messages.length} metin mesajı bulundu. Mesajları işaretleyebilirsiniz.` : "Önce bir sohbet açın.", !chat); };
+  $("phone").addEventListener("input", () => { phoneEdited = true; $("phone-hint").textContent = "Telefonu elle düzenlediniz; otomatik okuma üzerine yazmaz."; });
+  $("phone-read").onclick = () => { refresh(); if (!chat) return notify("Önce bir sohbet açın.", true); if (phoneEdited && $("phone").value.trim()) return notify("Elle yazdığınız numara korundu. Yeniden okumak için telefon alanını boşaltın."); phoneEdited = false; void readPhone(true); };
   $("welcome").onclick = () => { refresh(); if (!chat) return notify("Önce bir sohbet açın.", true); $("draft").value = core.welcome; notify("Yerel karşılama şablonu hazır. Düzenleyebilirsiniz."); };
   for (const id of ["intent", "mode"]) $(id).addEventListener("input", resetDraft);
   $("suggest").onclick = () => run(async () => {
@@ -142,7 +184,7 @@
   $("insert").onclick = () => run(async () => {
     const draft = $("draft").value.trim(), original = chat;
     refresh();
-    if (!core.sameChat(original, chat) || !chat || !draft || !$("draft").value.trim()) throw new Error("Sohbet değişti veya yanıt boş. Yanıtı yeniden hazırlayın.");
+    if (!dom.sameChat(original, chat) || !chat || !draft || !$("draft").value.trim()) throw new Error("Sohbet değişti veya yanıt boş. Yanıtı yeniden hazırlayın.");
     const composer = chat.main.querySelector('footer [contenteditable="true"][role="textbox"]');
     if (!composer) throw new Error("WhatsApp yazma alanı bulunamadı. Kopyala düğmesini kullanın.");
     if (composer.innerText.trim()) throw new Error("WhatsApp yazma alanında metin var. Önce onu kontrol edin veya temizleyin; üzerine yazılmadı.");
@@ -154,6 +196,7 @@
   });
   $("save").onclick = () => run(async () => {
     const ctx = context(), started = revision;
+    if (phoneLoading) throw new Error("Telefon bilgisi okunuyor. Birkaç saniye sonra tekrar kaydedin.");
     const payload = { action: "capture", ...ctx, companyName: $("company").value.trim(), name: $("name").value.trim(), phone: $("phone").value.trim(), email: $("email").value.trim(), subject: $("subject").value.trim(), category: $("category").value };
     if (!payload.companyName || !payload.subject) throw new Error("Firma/müşteri adını ve talep konusunu doldurun.");
     if (payload.email && !$("email").checkValidity()) throw new Error("E-posta adresini kontrol edin.");
