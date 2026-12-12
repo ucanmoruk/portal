@@ -1,0 +1,29 @@
+# Unique Portal WhatsApp Asistanı
+
+Chrome / Edge Manifest V3 eklentisi. WhatsApp Web açık ve bağlı olmalıdır. Unique Talep yetkisi olan Portal hesabıyla aynı tarayıcı profilinde giriş yapın.
+
+## Kurulum ve kullanım
+
+1. Portal koduyla birlikte `/api/whatsapp-assistant` ve `/iletisim/whatsapp-asistan` sayfasını yayımlayın. AI işlemleri mevcut CRM sağlayıcı ayarlarını kullanır.
+2. Bu klasörü veya Portal bağlantı sayfasındaki ZIP'i çıkarıp Chrome `chrome://extensions` / Edge `edge://extensions` → Geliştirici modu → Paketlenmemiş öğe yükle ile yükleyin.
+3. `https://lab.uniqueanalyse.com/iletisim/whatsapp-asistan` sekmesini açın; giriş yapıp açık bırakın. WhatsApp Web'i yenileyin.
+4. Sağ alttaki Unique Asistan → Portal bağlantısını kontrol et. Açık sohbetin yüklenmiş son 60 metin mesajı listelenir. İstenilenleri işaretleyin (en fazla 30 / toplam 9000 karakter).
+5. Karşılama şablonu yereldir. Mesaja özel karşılama, kurumsal yanıt veya taslak düzenleme için AI iletim onayını işaretleyip Yanıt önerisi hazırla'ya basın. Anahtar eklentide saklanmaz.
+6. Taslağı düzenleyin. Kopyalayabilir veya boş WhatsApp yazma alanına aktarabilirsiniz. Eklenti Gönder'e basmaz; son gönderimi WhatsApp içinde siz yaparsınız. Yazma alanı doluysa üzerine yazılmaz.
+7. Firma/müşteri, yetkili, isteğe bağlı telefon/e-posta, konu ve türü kontrol edip seçili yazışmaları Unique Talep'e kaydedin. Öneri taslağı gönderilmiş mesaj sayılmaz. Gerçek gönderilen mesaj listede göründükten sonra seçilebilir.
+
+## Veriler ve sınırlar
+
+Eklenti yalnız WhatsApp Web ve Portal alan adlarına erişir. Çerez veya depolama izni istemez. Sohbetler/taslaklar yalnız sayfa belleğinde tutulur; yenilemede silinir. Sunucuya aktarım sadece öneri veya kayıt düğmesiyle yapılır. AI onayı seçilen mesaj, niyet veya sohbet değişince sıfırlanır. Seçili mesaj silinir/düzenlenirse eski taslak temizlenir. Bekleyen AI yanıtı farklı sohbete uygulanmaz.
+
+Portal'a erişim bir Portal sekmesindeki içerik betiği üzerinden aynı kaynaklı HTTP isteğiyle gerçekleşir. Arka plan yalnız üç sabit işlemi iletir; keyfi URL veya dış web sayfası mesajı kabul etmez. Sunucu her işlemde oturum ve `iletisim.unique-talep` yetkisini doğrular. Eklenti mağazasına yükleme veya otomatik kurulum yapılmaz.
+
+Kaydın source anahtarı sohbet + seçili mesaj kimlik/metinlerinden türetilir. Aynı seçim tekrarlandığında yeni kayıt açılmaz; farklı bilgilerle tekrar veya silinen kaydın geri açılması 409 ile durur. Farklı/örtüşen mesaj seçimleri ayrı talepler olabilir. Telefon doğrulanmış numara değildir; kullanıcı girer. Eksik e-posta uydurulmaz. Kayıtta kanal, kişi, telefon ve mesaj yönü/tarih etiketleri açıklamada saklanır. İlk durum Bekliyor; e-posta/teklif gönderilmez.
+
+WhatsApp'ın genel DOM yapısını kullanır; özel WhatsApp API'lerine veya oturum bilgilerine erişmez. DOM değişiklikleri mesaj okumayı veya yazma alanına aktarmayı etkileyebilir. Kimlik okunamazsa işlem durur. Okunmuş/teslim edilmiş mesaj durumunu doğrulamaz. Ses, görsel, dosya, arşiv ve kapalı sohbetler işlenmez. Tüm hesabı arka planda taramaz.
+
+## Geliştirme ve doğrulama
+
+`node scripts/test-whatsapp-assistant.cjs` sentetik API/AI/veritabanı ve mesajlaşma testlerini çalıştırır. `node scripts/whatsapp-assistant-fixture.cjs` yerel, sentetik UI demosunu 4319 portunda açar. Demo gerçek WhatsApp bağlantısı değildir. `node scripts/package-whatsapp-extension.cjs` yalnız listelenen altı dosyayı `public/downloads/portal-whatsapp-asistan.zip` içine paketler; her eklenti değişikliğinden sonra tekrar çalıştırın.
+
+Yerel API testi için manifestteki Portal eşleşmesini ve background.js PORTAL sabitini aynı localhost adresine uyarlayan ayrı bir geliştirme kopyası kullanın; üretim paketi HTTPS Portal'a sabitlenmiştir.

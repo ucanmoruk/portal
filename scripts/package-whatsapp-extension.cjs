@@ -1,0 +1,12 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const root = path.resolve(__dirname, '..');
+const source = path.join(root, 'extensions/whatsapp-assistant');
+const out = path.join(root, 'public/downloads/portal-whatsapp-asistan.zip');
+const files = ['manifest.json', 'core.js', 'content.js', 'background.js', 'portal-bridge.js', 'README.md'];
+for (const file of files) if (!fs.statSync(path.join(source, file)).isFile()) throw new Error(`Eksik dosya: ${file}`);
+fs.mkdirSync(path.dirname(out), { recursive: true });
+fs.rmSync(out, { force: true });
+execFileSync('zip', ['-q', '-X', out, ...files], { cwd: source });
+console.log(out);
