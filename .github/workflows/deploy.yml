@@ -24,6 +24,31 @@ jobs:
           node-version: '24'
           cache: 'npm'
 
+      - name: Check FTP connectivity
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+        run: |
+          node --input-type=module <<'NODE'
+          import net from 'node:net';
+          import dns from 'node:dns/promises';
+          const host = process.env.FTP_SERVER;
+          if (!host) throw new Error('FTP_SERVER is not configured.');
+          try {
+            const addresses = await dns.lookup(host, { all: true });
+            console.log(`FTP DNS resolved (${addresses.map(a => `IPv${a.family}`).join(', ')}).`);
+            await new Promise((resolve, reject) => {
+              const socket = net.createConnection({ host, port: 21 });
+              socket.setTimeout(15000);
+              socket.once('connect', () => { console.log('FTP TCP connection established.'); socket.end(); resolve(); });
+              socket.once('timeout', () => { socket.destroy(); reject(new Error('FTP port 21 connection timed out.')); });
+              socket.once('error', error => reject(new Error(`FTP connection failed (${error.code || 'unknown'}).`)));
+            });
+          } catch (error) {
+            console.error(error.code ? `FTP DNS/network failure (${error.code}).` : error.message);
+            process.exit(1);
+          }
+          NODE
+
       - name: Install dependencies
         run: npm ci
         env:
@@ -86,9 +111,10 @@ jobs:
           lftp -c "
             set cmd:fail-exit yes;
             set ftp:ssl-allow no;
-            set net:timeout 60;
-            set net:max-retries 5;
+            set net:timeout 30;
+            set net:max-retries 2;
             set net:reconnect-interval-base 10;
+            set net:reconnect-interval-max 10;
             set ftp:passive-mode on;
             set ftp:sync-mode off;
             set xfer:clobber on;
