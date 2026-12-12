@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Unique Portal · WhatsApp Asistanı",
   "description": "Kontrolünüzde kurumsal yanıt taslakları ve seçilen yazışmalardan Unique Talep kaydı.",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "permissions": ["clipboardWrite"],
   "host_permissions": ["https://web.whatsapp.com/*", "https://lab.uniqueanalyse.com/*"],
   "background": { "service_worker": "background.js" },

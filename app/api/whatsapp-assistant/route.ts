@@ -46,7 +46,13 @@ export async function POST(request: Request) {
         });
         const result = await requestCrmOutput(config, WHATSAPP_SYSTEM, [{ role: "user", content }], WhatsAppDraft);
         return json({ reply: result.reply, missingInfo: result.missingInfo.map(v => v.trim().slice(0, 120)).filter(Boolean).slice(0, 6) });
-      } catch { return json({ error: "Yanıt önerisi hazırlanamadı. Sağlayıcı ayarlarını kontrol edip tekrar deneyin." }, 502); }
+      } catch (error) {
+        // requestCrmOutput throws user-facing messages (HTTP status, validation, length); show those, hide anything else.
+        const message = error instanceof Error ? error.message : "";
+        const safe = /^(Claude|OpenAI) isteği başarısız \(HTTP \d{3}\)|^AI yanıtı (doğrulanamadı|uzunluk sınırına)/.test(message) ? ` ${message}` : "";
+        console.error("[whatsapp-assistant] suggestion failed:", message);
+        return json({ error: `Yanıt önerisi hazırlanamadı.${safe || " Sağlayıcı ayarlarını kontrol edip tekrar deneyin."}` }, 502);
+      }
       finally { aiInFlight.delete(user.userId); }
     }
     const body = WhatsAppCapture.parse(input);

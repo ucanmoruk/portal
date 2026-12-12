@@ -16,7 +16,7 @@
     .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.list{position:relative;max-height:220px;overflow:auto;border:1px solid #e2e7eb;border-radius:9px;margin-top:10px}.message{display:flex;gap:9px;padding:10px;border-bottom:1px solid #edf0f2;margin:0}.message:last-child{border:0}.message.picked{background:#e8f4ef;box-shadow:inset 3px 0 #174b43}.message input{margin-top:5px;flex-shrink:0}.message span{min-width:0;overflow-wrap:anywhere}.message small{display:block;color:#648078}.message p{margin:2px 0;white-space:pre-wrap;font-size:12px}a{color:#185e52}.divider{border-top:1px solid #e0e7e9;margin-top:22px;padding-top:4px}
   </style><div class="shell"><button class="launch" id="toggle" aria-expanded="false">Unique Asistan</button>
   <section class="panel" id="panel" hidden aria-label="WhatsApp yanıt asistanı">
-    <div class="head"><div><span class="eyebrow">UNIQUE ANALYSE · v0.2.2</span><br><strong>Yanıt sizin kontrolünüzde</strong><small id="contact">Bir sohbet açın</small></div><div class="tools"><button id="dock" title="Yana sabitle / sohbetin üzerinde aç">⇆</button><button id="close" aria-label="Asistanı kapat">×</button></div></div>
+    <div class="head"><div><span class="eyebrow">UNIQUE ANALYSE · v0.2.3</span><br><strong>Yanıt sizin kontrolünüzde</strong><small id="contact">Bir sohbet açın</small></div><div class="tools"><button id="dock" title="Yana sabitle / sohbetin üzerinde aç">⇆</button><button id="close" aria-label="Asistanı kapat">×</button></div></div>
     <div class="body"><button id="connect">Portal bağlantısını kontrol et</button><p class="muted">Yalnız açık sohbette yüklenmiş metinler okunur. Yeni mesajlar sunucuya otomatik gönderilmez.</p>
     <div id="notice" class="notice" role="status" aria-live="polite">Mesaj seçin veya yerel karşılama şablonuyla başlayın.</div><a id="record" target="_blank" rel="noopener noreferrer" hidden>Kaydedilen talebi aç →</a>
     <h2>1. Yazışmaları seçin <small id="count">(0)</small></h2><div class="row"><button id="latest">Son geleni seç</button><button id="last">Son mesajı seç</button><button id="clear">Seçimi temizle</button><button id="rescan">Yeniden tara</button></div><div id="messages" class="list"></div>
@@ -103,8 +103,14 @@
     if (!chat) throw new Error("Önce bir WhatsApp sohbeti açın.");
     return { chatKey: chat.key, contact: chat.name, messages: core.checkedMessages(messages, selected) };
   }
+  // Reloading/updating the extension orphans this script in already-open tabs:
+  // chrome.runtime disappears. Ask for a page refresh instead of a raw TypeError.
+  const STALE = "Eklenti güncellendi veya yeniden yüklendi. WhatsApp sayfasını yenileyin (⌘R / F5), sonra tekrar deneyin.";
   async function request(action, payload) {
-    const result = await chrome.runtime.sendMessage({ type: "UNIQUE_WA_REQUEST", action, payload });
+    if (!globalThis.chrome?.runtime?.id) throw new Error(STALE);
+    let result;
+    try { result = await chrome.runtime.sendMessage({ type: "UNIQUE_WA_REQUEST", action, payload }); }
+    catch (error) { throw new Error(/context invalidated|receiving end|undefined/i.test(error?.message || "") ? STALE : (error?.message || STALE)); }
     if (!result || result.error) throw new Error(result?.error || "Eklenti bağlantısı kesildi. Sayfayı yenileyin.");
     return result;
   }

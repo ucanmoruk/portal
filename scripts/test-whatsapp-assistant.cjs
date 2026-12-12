@@ -14,7 +14,7 @@ const rows = [], inputs = [];
 const route = compile('app/api/whatsapp-assistant/route.ts', {
   '@/lib/portalYetki': { getPortalUser: async () => signedIn ? { userId: 'test', userName: 'Test Personel', can: key => authorized && key === 'iletisim.unique-talep' } : null },
   '@/lib/crmSalesAi': { crmSalesAiConfig: async () => { if (!configured) throw new Error('missing'); return {}; } },
-  '@/lib/crmAi': { requestCrmOutput: async (config, system, messages) => { aiCalls++; inputs.push({ system, messages }); if (failAi) throw new Error('provider-secret'); return aiOutput; } },
+  '@/lib/crmAi': { requestCrmOutput: async (config, system, messages) => { aiCalls++; inputs.push({ system, messages }); if (failAi) throw new Error(failAi === true ? 'provider-secret' : failAi); return aiOutput; } },
   '@/lib/crmKnowledgeStore': { getCrmKnowledge: async () => { if (failCatalog) throw new Error('db'); return { content: { rules: 'Numune kabul: hafta içi 09-17.', serviceNotes: '', aliases: '', examples: '' } }; } },
   '@/lib/crmCatalog': { getCrmCatalog: async () => { if (failCatalog) throw new Error('db'); return { services: [
     { ID: 1, Ad: 'Mikrobiyolojik Analiz (Challenge Test)', Fiyat: 999, ParaBirimi: 'EUR', Metot: 'ISO 11930', Matriks: 'Kozmetik', Sure: '28 gün', Akreditasyon: 'Var' },
@@ -86,6 +86,7 @@ async function extensionRouting() {
   const second = capture(); second.messages[0].id = 'false_905000000000@c.us_B'; assert.equal((await post(second)).status, 201); assert.equal(rows.length, 2);
   configured = false; assert.equal((await post(suggestion())).status, 503); configured = true;
   failAi = true; const failed = await post(suggestion()); assert.equal(failed.status, 502); assert(!(await failed.text()).includes('secret')); failAi = false;
+  failAi = 'Claude isteği başarısız (HTTP 404). API anahtarı, model erişimi ve kullanım limitini kontrol edin.'; const visible = await post(suggestion()); assert.equal(visible.status, 502); assert((await visible.json()).error.includes('HTTP 404')); failAi = false;
   const concurrent = await Promise.all([post(suggestion()), post(suggestion())]); assert.deepEqual(concurrent.map(r => r.status).sort(), [200, 429]);
   assert(inputs.at(-1).system.includes('yalnızca taslak')); assert(JSON.parse(inputs.at(-1).messages[0].content).intent.includes('analizler')); assert.equal(rows.length, 2);
   // Reply context: history, knowledge and only matching catalog services, never prices.

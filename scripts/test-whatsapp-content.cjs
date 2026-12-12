@@ -13,7 +13,7 @@ window.innerWidth=1352;
 const context = vm.createContext({document,window,console,queueMicrotask,Event:window.Event,
   MutationObserver:class {constructor(fn){this.inner=new window.MutationObserver(fn);observers.push(this);} observe(...args){this.inner.observe(...args);} disconnect(){this.inner.disconnect();}},
   setTimeout(fn,ms){const timer=setTimeout(fn,ms);timers.add(timer);return timer;},clearTimeout,
-  chrome:{runtime:{sendMessage:async input=>{requests.push(input);return input.action==='suggest'?{reply:'Merhaba, teklif için ürün adedini paylaşır mısınız?',missingInfo:['ürün adedi']}:{ok:true};}}},
+  chrome:{runtime:{id:'test-extension',sendMessage:async input=>{requests.push(input);return input.action==='suggest'?{reply:'Merhaba, teklif için ürün adedini paylaşır mısınız?',missingInfo:['ürün adedi']}:{ok:true};}}},
 });
 for(const file of ['core.js','dom.js','content.js'])vm.runInContext(fs.readFileSync(`extensions/whatsapp-assistant/${file}`,'utf8'),context);
 const s=document.getElementById('unique-whatsapp-assistant').shadowRoot, $=id=>s.getElementById(id);
@@ -42,5 +42,7 @@ const wait=async predicate=>{for(let n=0;n<35;n++){if(predicate())return;await n
   const sent=requests.at(-1);assert.equal(sent.action,'suggest');assert.equal(JSON.stringify(sent.payload.messages.map(m=>m.id)),'["NEW"]');
   assert.equal(JSON.stringify(sent.payload.history.map(m=>m.id)),'["OTHER","OUT"]');assert.equal($('count').textContent,'(1)');assert($('notice').textContent.includes('ürün adedi'));
   $('draft').value='';$('copy').click();await wait(()=>$('draft-status').classList.contains('error'));assert($('draft-status').textContent.includes('Önce bir yanıt'));
-  console.log('PASS WhatsApp UI: modern message selection, automatic phone retrieval/owned drawer close, manual phone preservation, chat-switch reset, no automatic server transmission and unanswered-message reply with history context, no consent checkbox, auto-selected message highlighted, errors beside the button and docked layout.');
+  // Extension reloaded while WhatsApp stayed open: chrome.runtime is gone in this orphaned script.
+  context.chrome.runtime=undefined;$('connect').click();await wait(()=>$('notice').textContent.includes('yenileyin'));assert($('notice').classList.contains('error'));
+  console.log('PASS WhatsApp UI: modern message selection, automatic phone retrieval/owned drawer close, manual phone preservation, chat-switch reset, no automatic server transmission and unanswered-message reply with history context, no consent checkbox, auto-selected message highlighted, errors beside the button, docked layout and a refresh hint after an extension reload.');
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{for(const o of observers)o.disconnect();for(const t of timers)clearTimeout(t);});
