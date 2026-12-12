@@ -20,7 +20,7 @@ export default async function Page() {
     <h2>Mesajdan talebe</h2>
     <p>Açık sohbetteki görünür metin mesajlarından istediklerinizi seçin. Karşılama şablonunu kullanın, yanıt önerisi isteyin veya kendi taslağınızı kurumsal dile çevirin. Yanıtı düzenleyip WhatsApp yazma alanına aktarın; gönderimi WhatsApp’ın Gönder düğmesiyle tamamlayın.</p>
     <p>“Unique Talep’e kaydet” seçtiğiniz mesajları, girdiğiniz firma ve iletişim bilgileriyle Bekliyor durumunda kaydeder. E-posta zorunlu değildir. Henüz gönderilmemiş yanıt taslakları yazışma olarak kaydedilmez.</p>
-    <p>Karşılama şablonu tarayıcıda hazırlanır. Yapay zekâ önerisi yalnız açık onayınızla seçilen metinleri ve taslağınızı Portal’daki CRM sağlayıcısına iletir. Ekler, ses kayıtları ve kapalı sohbetler okunmaz. Sohbet değiştiğinde önceki seçim ve taslak temizlenir.</p>
+    <p>Karşılama şablonu tarayıcıda hazırlanır. Yapay zekâ önerisi yalnız “Yanıt önerisi hazırla” düğmesine bastığınızda seçilen metinleri, bağlam için sohbette yüklü son mesajları (en fazla 40) ve taslağınızı Portal’daki CRM sağlayıcısına iletir. Öneri, CRM bilgi bankasındaki kuralları ve mesajla ilgili aktif hizmetlerin metot/süre bilgisini kullanır; fiyat yazmaz. Ekler, ses kayıtları ve kapalı sohbetler okunmaz. Sohbet değiştiğinde önceki seçim ve taslak temizlenir.</p>
     <p><Link href="/iletisim/unique-talep">Unique Talep listesini aç →</Link></p>
   </main>;
 }

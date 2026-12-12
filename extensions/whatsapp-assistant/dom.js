@@ -1,6 +1,11 @@
 /* Read only the rendered conversation. No WhatsApp runtime/store/private API access. */
 (function (root) {
   const text = node => (node?.innerText || node?.textContent || "").trim();
+  function contactName(node) {
+    if (!node) return "";
+    const visit = n => n.nodeType === 3 ? n.textContent : n.tagName === "IMG" ? n.getAttribute("alt") || "" : [...n.childNodes].map(visit).join("");
+    return visit(node).normalize("NFKC").trim().replace(/\s+/g, " ");
+  }
   function phone(value) {
     const raw = String(value || "").trim().replace(/^tel:/i, "");
     if (!/^\+?[\d\s().-]+$/.test(raw)) return "";
@@ -18,7 +23,7 @@
     const title = main.querySelector('header [data-testid="conversation-info-header-chat-title"]')
       || main.querySelector('header [data-testid="conversation-info-header-chat-title-name"]')
       || main.querySelector('header span[title]');
-    const name = (title?.getAttribute("title") || text(title)).trim();
+    const name = (title?.getAttribute("title") || contactName(title)).trim();
     if (!name) return null;
     const ids = [...main.querySelectorAll('[data-id],[data-testid^="conv-msg-"]')]
       .map(el => el.getAttribute("data-id") || el.getAttribute("data-testid").slice(9)).filter(Boolean);
@@ -74,10 +79,23 @@
   }
   function contactDrawer(doc) {
     const drawer = doc.querySelector('[data-testid="drawer-right"]');
-    return drawer?.querySelector('[data-testid="section-about-and-phone-number"]') ? drawer : null;
+    return drawer?.querySelector('[data-testid="section-about-and-phone-number"],[data-testid="contact-info-secondary-title"],[data-testid~="contact-info-subtitle"]') ? drawer : null;
+  }
+  function drawerMatchesContact(doc, current) {
+    const drawer = contactDrawer(doc);
+    if (!drawer || !current) return false;
+    const names = [...drawer.querySelectorAll('[data-testid="business-top-card-name-title"],[data-testid~="contact-info-subtitle"],h2')]
+      .filter(el => !el.closest('[data-testid="contact-info-header"]')).map(contactName);
+    return names.includes(current.name.normalize("NFKC").trim().replace(/\s+/g, " "));
   }
   function drawerPhone(doc) {
     const drawer = contactDrawer(doc);
+    // Regular contacts expose their phone in the secondary title, while business
+    // contacts put it in the separate About/Phone block.
+    for (const el of drawer?.querySelectorAll('[data-testid="contact-info-secondary-title"],[data-testid~="contact-info-subtitle"],a[href^="tel:"]') || []) {
+      const number = phone(el.getAttribute("href") || text(el));
+      if (number) return number;
+    }
     const label = drawer?.querySelector('[data-testid="section-about-and-phone-number"]');
     // In current WhatsApp the test id labels the section heading, with the phone
     // rendered beside it inside the same small block, rather than inside the label.
@@ -89,7 +107,7 @@
     }
     return "";
   }
-  const api = { readChat, readMessages, sameChat, phone, jidPhone, legacyChatId, direction, contactDrawer, drawerPhone };
+  const api = { readChat, readMessages, sameChat, phone, jidPhone, legacyChatId, direction, contactDrawer, drawerMatchesContact, drawerPhone, contactName };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PortalWhatsAppDOM = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

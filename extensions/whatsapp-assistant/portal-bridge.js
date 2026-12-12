@@ -3,8 +3,9 @@
   if (location.pathname !== "/iletisim/whatsapp-asistan") return;
   chrome.runtime.onMessage.addListener((message, sender, respond) => {
     // Only our service worker, never web-page postMessage or another content script.
-    if (sender.id !== chrome.runtime.id || sender.tab || message?.type !== "UNIQUE_PORTAL_REQUEST"
-      || !["status", "suggest", "capture"].includes(message.action)) return false;
+    if (sender.id !== chrome.runtime.id || sender.tab) return false;
+    if (message?.type === "UNIQUE_PORTAL_PING") { respond({ ready: true }); return false; }
+    if (message?.type !== "UNIQUE_PORTAL_REQUEST" || !["status", "suggest", "capture"].includes(message.action)) return false;
     (async () => {
       if (message.action !== "status" && (message.payload?.action !== message.action || JSON.stringify(message.payload).length > 80000)) throw new Error("Geçersiz işlem.");
       const response = await fetch("/api/whatsapp-assistant", {

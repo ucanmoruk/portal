@@ -8,13 +8,13 @@ Chrome / Edge Manifest V3 eklentisi. WhatsApp Web açık ve bağlı olmalıdır.
 2. Bu klasörü veya Portal bağlantı sayfasındaki ZIP'i çıkarıp Chrome `chrome://extensions` / Edge `edge://extensions` → Geliştirici modu → Paketlenmemiş öğe yükle ile yükleyin.
 3. `https://lab.uniqueanalyse.com/iletisim/whatsapp-asistan` sekmesini açın; giriş yapıp açık bırakın. WhatsApp Web'i yenileyin.
 4. Sağ alttaki Unique Asistan → Portal bağlantısını kontrol et. Açık sohbetin yüklenmiş son 60 metin mesajı listelenir. İstenilenleri işaretleyin (en fazla 30 / toplam 9000 karakter).
-5. Karşılama şablonu yereldir. Mesaja özel karşılama, kurumsal yanıt veya taslak düzenleme için AI iletim onayını işaretleyip Yanıt önerisi hazırla'ya basın. Anahtar eklentide saklanmaz.
+5. Karşılama şablonu yereldir. Mesaj seçmeden Yanıt önerisi hazırla’ya basılırsa son giden mesajımızdan sonra gelen mesajlar yanıtlanır; sohbetteki son 40 mesaj (en fazla 12000 karakter) yalnız bağlam olarak gider. Sunucu CRM bilgi bankasını ve mesajla eşleşen aktif hizmetlerin metot/süre/akreditasyon bilgisini ekler; fiyat göndermez. Mesaja özel karşılama, kurumsal yanıt veya taslak düzenleme için Yanıt önerisi hazırla'ya basın. Anahtar eklentide saklanmaz.
 6. Taslağı düzenleyin. Kopyalayabilir veya boş WhatsApp yazma alanına aktarabilirsiniz. Eklenti Gönder'e basmaz; son gönderimi WhatsApp içinde siz yaparsınız. Yazma alanı doluysa üzerine yazılmaz.
 7. Firma/müşteri, yetkili, isteğe bağlı telefon/e-posta, konu ve türü kontrol edip seçili yazışmaları Unique Talep'e kaydedin. Öneri taslağı gönderilmiş mesaj sayılmaz. Gerçek gönderilen mesaj listede göründükten sonra seçilebilir.
 
 ## Veriler ve sınırlar
 
-Eklenti yalnız WhatsApp Web ve Portal alan adlarına erişir. Çerez veya depolama izni istemez. Sohbetler/taslaklar yalnız sayfa belleğinde tutulur; yenilemede silinir. Sunucuya aktarım sadece öneri veya kayıt düğmesiyle yapılır. AI onayı seçilen mesaj, niyet veya sohbet değişince sıfırlanır. Seçili mesaj silinir/düzenlenirse eski taslak temizlenir. Bekleyen AI yanıtı farklı sohbete uygulanmaz.
+Eklenti yalnız WhatsApp Web ve Portal alan adlarına erişir. Çerez veya depolama izni istemez. Sohbetler/taslaklar yalnız sayfa belleğinde tutulur; yenilemede silinir. Sunucuya aktarım sadece öneri veya kayıt düğmesiyle yapılır. Ayrı bir AI onay kutusu yoktur (Portal’ın kendi CRM sağlayıcısı kullanılır); mesaj seçimi değişince taslak temizlenir, niyet yazmak taslağı silmez. Panel açıkken WhatsApp sayfası sola daraltılır ve panel sağda sabit durur (⇆ ile yüzer moda geçilir; 1000 px altındaki pencerelerde otomatik yüzer). İşlem sonuçları ilgili düğmenin altında da gösterilir. Seçili mesaj silinir/düzenlenirse eski taslak temizlenir. Bekleyen AI yanıtı farklı sohbete uygulanmaz.
 
 Portal'a erişim bir Portal sekmesindeki içerik betiği üzerinden aynı kaynaklı HTTP isteğiyle gerçekleşir. Arka plan yalnız üç sabit işlemi iletir; keyfi URL veya dış web sayfası mesajı kabul etmez. Sunucu her işlemde oturum ve `iletisim.unique-talep` yetkisini doğrular. Eklenti mağazasına yükleme veya otomatik kurulum yapılmaz.
 

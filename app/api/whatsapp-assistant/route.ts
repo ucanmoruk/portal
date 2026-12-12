@@ -2,8 +2,11 @@ import { z } from "zod";
 import { getPortalUser } from "@/lib/portalYetki";
 import { crmSalesAiConfig } from "@/lib/crmSalesAi";
 import { requestCrmOutput } from "@/lib/crmAi";
+import { isCrmSameOrigin } from "@/lib/crmOrigin";
 import { getUniqueRequestBySource, insertUniqueRequest } from "@/lib/uniqueTalepStore";
-import { WhatsAppCapture, WhatsAppSuggestion, WhatsAppDraft, WHATSAPP_SYSTEM, whatsAppRequestValue, sameWhatsAppRequest } from "@/lib/whatsappAssistant";
+import { getCrmCatalog } from "@/lib/crmCatalog";
+import { getCrmKnowledge } from "@/lib/crmKnowledgeStore";
+import { WhatsAppCapture, WhatsAppSuggestion, WhatsAppDraft, WHATSAPP_SYSTEM, whatsAppPromptInput, whatsAppRequestValue, sameWhatsAppRequest } from "@/lib/whatsappAssistant";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -19,7 +22,8 @@ export async function POST(request: Request) {
   const user = await getPortalUser();
   if (!user?.can("iletisim.unique-talep")) return json({ error: "Unique Talep yetkisi ve açık Portal oturumu gerekli." }, user ? 403 : 401);
   // The extension bridges through a Portal tab; no CORS or reusable credential is exposed.
-  if (request.headers.get("origin") !== new URL(request.url).origin) return json({ error: "Geçersiz kaynak." }, 403);
+  // Behind the cPanel proxy request.url can be an internal http URL; accept the public Portal origin too.
+  if (!request.headers.get("origin") || !isCrmSameOrigin(request)) return json({ error: "Geçersiz kaynak." }, 403);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return json({ error: "JSON içerik gerekli." }, 415);
   try {
     if (Number(request.headers.get("content-length") || 0) > 80000) return json({ error: "İçerik çok büyük." }, 413);
@@ -34,8 +38,14 @@ export async function POST(request: Request) {
         let config;
         try { config = await crmSalesAiConfig(); }
         catch { return json({ error: "Portal CRM yapay zekâ sağlayıcısı yapılandırılmamış. CRM ayarlarını kontrol edin; yerel karşılama şablonunu kullanabilirsiniz." }, 503); }
-        const result = await requestCrmOutput(config, WHATSAPP_SYSTEM, [{ role: "user", content: JSON.stringify({ mode: body.mode, contact: body.contact, messages: body.messages, intent: body.intent }) }], WhatsAppDraft);
-        return json({ reply: result.reply });
+        // Knowledge and catalog improve the draft but are optional: a DB outage still yields a reply.
+        const [knowledge, catalog] = await Promise.allSettled([getCrmKnowledge(), getCrmCatalog()]);
+        const content = whatsAppPromptInput(body, {
+          knowledge: knowledge.status === "fulfilled" ? knowledge.value.content : null,
+          ...(catalog.status === "fulfilled" ? { services: catalog.value.services, packages: catalog.value.packages } : {}),
+        });
+        const result = await requestCrmOutput(config, WHATSAPP_SYSTEM, [{ role: "user", content }], WhatsAppDraft);
+        return json({ reply: result.reply, missingInfo: result.missingInfo.map(v => v.trim().slice(0, 120)).filter(Boolean).slice(0, 6) });
       } catch { return json({ error: "Yanıt önerisi hazırlanamadı. Sağlayıcı ayarlarını kontrol edip tekrar deneyin." }, 502); }
       finally { aiInFlight.delete(user.userId); }
     }
