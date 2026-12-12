@@ -33,20 +33,35 @@ jobs:
           import dns from 'node:dns/promises';
           const host = process.env.FTP_SERVER;
           if (!host) throw new Error('FTP_SERVER is not configured.');
+          // Same as the last successful publish: IPv4 only, 15 s per attempt.
+          // Node's default dual-stack connect gives each address only 250 ms, which
+          // fails from GitHub runners whenever the round trip to cPanel is slower.
+          const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+          let addresses;
           try {
-            const addresses = await dns.lookup(host, { all: true });
+            addresses = await dns.lookup(host, { all: true });
             console.log(`FTP DNS resolved (${addresses.map(a => `IPv${a.family}`).join(', ')}).`);
-            await new Promise((resolve, reject) => {
-              const socket = net.createConnection({ host, port: 21 });
-              socket.setTimeout(15000);
-              socket.once('connect', () => { console.log('FTP TCP connection established.'); socket.end(); resolve(); });
-              socket.once('timeout', () => { socket.destroy(); reject(new Error('FTP port 21 connection timed out.')); });
-              socket.once('error', error => reject(new Error(`FTP connection failed (${error.code || 'unknown'}).`)));
-            });
           } catch (error) {
-            console.error(error.code ? `FTP DNS/network failure (${error.code}).` : error.message);
+            console.error(`FTP DNS/network failure (${error.code || 'unknown'}).`);
             process.exit(1);
           }
+          const ipv4 = addresses.find(a => a.family === 4)?.address || host;
+          for (let attempt = 1; attempt <= 3; attempt++) {
+            try {
+              await new Promise((resolve, reject) => {
+                const socket = net.createConnection({ host: ipv4, port: 21, family: 4, autoSelectFamily: false });
+                socket.setTimeout(15000);
+                socket.once('connect', () => { console.log(`FTP TCP connection established over IPv4 (attempt ${attempt}).`); socket.end(); resolve(); });
+                socket.once('timeout', () => { socket.destroy(); reject(new Error('FTP port 21 connection timed out.')); });
+                socket.once('error', error => reject(new Error(`FTP connection failed (${error.code || 'unknown'}).`)));
+              });
+              process.exit(0);
+            } catch (error) {
+              console.error(`Attempt ${attempt}/3: ${error.message}`);
+              if (attempt < 3) await pause(20000);
+            }
+          }
+          process.exit(1);
           NODE
 
       - name: Install dependencies
@@ -111,6 +126,7 @@ jobs:
           lftp -c "
             set cmd:fail-exit yes;
             set ftp:ssl-allow no;
+            set dns:order inet;
             set net:timeout 30;
             set net:max-retries 2;
             set net:reconnect-interval-base 10;
@@ -159,6 +175,7 @@ jobs:
             set net:timeout 20;
             set net:max-retries 1;
             set ftp:ssl-allow no;
+            set dns:order inet;
             open ftp://$FTP_SERVER;
             user '$FTP_USERNAME' '$FTP_PASSWORD';
             set cmd:fail-exit no;
