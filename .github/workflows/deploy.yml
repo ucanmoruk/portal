@@ -1,172 +1,49 @@
-name: Deploy to cPanel via FTP tarball (lab.uniqueanalyse.com)
-
+name: Publish WhatsApp extension package only
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
-
 concurrency:
   group: deploy-production
   cancel-in-progress: false
-
 jobs:
-  deploy:
+  package:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
-
+    timeout-minutes: 3
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 24
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: 'npm'
-
-      - name: Check FTP connectivity
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-        run: |
-          node --input-type=module <<'NODE'
-          import net from 'node:net';
-          import dns from 'node:dns/promises';
-          const host = process.env.FTP_SERVER;
-          if (!host) throw new Error('FTP_SERVER is not configured.');
-          try {
-            const addresses = await dns.lookup(host, { all: true });
-            console.log(`FTP DNS resolved (${addresses.map(a => `IPv${a.family}`).join(', ')}).`);
-            await new Promise((resolve, reject) => {
-              const socket = net.createConnection({ host, port: 21 });
-              socket.setTimeout(15000);
-              socket.once('connect', () => { console.log('FTP TCP connection established.'); socket.end(); resolve(); });
-              socket.once('timeout', () => { socket.destroy(); reject(new Error('FTP port 21 connection timed out.')); });
-              socket.once('error', error => reject(new Error(`FTP connection failed (${error.code || 'unknown'}).`)));
-            });
-          } catch (error) {
-            console.error(error.code ? `FTP DNS/network failure (${error.code}).` : error.message);
-            process.exit(1);
-          }
-          NODE
-
-      - name: Install dependencies
-        run: npm ci
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
-
-      - name: Build (Next.js standalone)
-        run: npm run build
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
-
-      - name: Assemble deploy bundle
-        run: |
-          set -euo pipefail
-          rm -rf deploy
-          mkdir -p deploy
-          cp -r .next/standalone/. deploy/
-          mkdir -p deploy/node_modules/@sparticuz/chromium/bin
-          cp -r node_modules/@sparticuz/chromium/bin/. deploy/node_modules/@sparticuz/chromium/bin/
-          mkdir -p deploy/.next/static
-          cp -r .next/static/. deploy/.next/static/
-          node -e 'require("fs").writeFileSync("deploy/.next/static/deployment.json", JSON.stringify({commit:process.env.GITHUB_SHA}))'
-          mkdir -p deploy/public
-          cp -r public/. deploy/public/
-          mkdir -p deploy/tmp
-          mkdir -p deploy/scripts
-          cp scripts/run-kys-telegram.mjs deploy/scripts/run-kys-telegram.mjs
-          cp scripts/run-kys-telegram.sh deploy/scripts/run-kys-telegram.sh
-          date -u +"%Y-%m-%dT%H:%M:%SZ build:${GITHUB_SHA}" > deploy/tmp/restart.txt
-
-      - name: Create tarball
-        run: |
-          set -euo pipefail
-          tar -czf deploy.tar.gz -C deploy .
-          ls -lh deploy.tar.gz
-          echo "Files in tarball: $(tar -tzf deploy.tar.gz | wc -l)"
-          tar -tzf deploy.tar.gz | grep -E '^./node_modules/@sparticuz/chromium/bin/(chromium|fonts|swiftshader|al2023)\.tar\.br$|^./node_modules/@sparticuz/chromium/bin/chromium\.br$'
-
-      - name: Install lftp
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-
-      - name: Upload tarball via FTP (atomic rename)
+      - uses: actions/checkout@v4
+      - name: Publish and verify extension ZIP
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
         run: |
-          set -euo pipefail
-          FTP_BASE_DIR="${FTP_SERVER_DIR%/}"
-          if [[ "$FTP_BASE_DIR" == */_incoming ]]; then
-            FTP_INCOMING_DIR="$FTP_BASE_DIR"
-          else
-            FTP_INCOMING_DIR="$FTP_BASE_DIR/_incoming"
-          fi
-          if [[ -z "$FTP_BASE_DIR" ]]; then
-            FTP_BASE_DIR="."
-            FTP_INCOMING_DIR="_incoming"
-          fi
-
-          lftp -c "
-            set cmd:fail-exit yes;
-            set ftp:ssl-allow no;
-            set net:timeout 30;
-            set net:max-retries 2;
-            set net:reconnect-interval-base 10;
-            set net:reconnect-interval-max 10;
-            set ftp:passive-mode on;
-            set ftp:sync-mode off;
-            set xfer:clobber on;
-            open ftp://$FTP_SERVER;
-            user '$FTP_USERNAME' '$FTP_PASSWORD';
-            set cmd:fail-exit no;
-            mkdir -p '$FTP_INCOMING_DIR';
-            set cmd:fail-exit yes;
-            cd '$FTP_INCOMING_DIR';
-            put deploy.tar.gz -o deploy.tar.gz.uploading;
-            mv deploy.tar.gz.uploading deploy.tar.gz;
-            bye;
-          "
-          echo "Tarball yüklendi → sunucudaki cron extract edecek (10-15 dk sürebilir)."
-
-      - name: Verify live deployment and diagnose extraction
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
-        run: |
-          set -euo pipefail
-          # Sunucudaki cron extract + restart pratikte 10-15 dk sürebiliyor; 20 dk bekle.
-          for attempt in $(seq 1 40); do
-            if curl --fail --silent --show-error --max-time 15 "https://lab.uniqueanalyse.com/_next/static/deployment.json?commit=$GITHUB_SHA" -o live-deployment.json && node -e 'const fs=require("fs"); const value=JSON.parse(fs.readFileSync("live-deployment.json","utf8")); process.exit(value.commit===process.env.GITHUB_SHA?0:1)'; then
-              echo "Live application serves commit $GITHUB_SHA"
-              exit 0
-            fi
-            sleep 30
-          done
-          echo "::error::FTP upload completed, but the live application is not serving the expected commit. Checking server extraction logs."
-          FTP_BASE_DIR="${FTP_SERVER_DIR%/}"
-          if [[ "$FTP_BASE_DIR" == */_incoming ]]; then
-            FTP_INCOMING_DIR="$FTP_BASE_DIR"
-            FTP_APP_DIR="${FTP_BASE_DIR%/_incoming}"
-          else
-            FTP_APP_DIR="${FTP_BASE_DIR:-.}"
-            FTP_INCOMING_DIR="$FTP_APP_DIR/_incoming"
-          fi
-          lftp -c "
-            set net:timeout 20;
-            set net:max-retries 1;
-            set ftp:ssl-allow no;
-            open ftp://$FTP_SERVER;
-            user '$FTP_USERNAME' '$FTP_PASSWORD';
-            set cmd:fail-exit no;
-            cls -l '$FTP_INCOMING_DIR';
-            get '$FTP_INCOMING_DIR/extract-deploy.log' -o extraction.log;
-            get '$FTP_APP_DIR/tmp/restart.txt' -o restart-marker.txt;
-            bye;
-          " || true
-          if [[ -f extraction.log ]]; then tail -n 35 extraction.log; fi
-          if [[ -f restart-marker.txt ]]; then cat restart-marker.txt; fi
-          exit 1
+          python3 -u <<'PY'
+          import ftplib, os, socket, urllib.parse, pathlib, zipfile, io, json, hashlib
+          payload=pathlib.Path('public/downloads/portal-whatsapp-asistan.zip').read_bytes()
+          with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+              assert archive.testzip() is None
+              manifest=json.loads(archive.read('manifest.json'))
+              assert manifest['version']=='0.2.0'
+              assert 'dom.js' in manifest['content_scripts'][0]['js']
+          print('Validated extension ZIP version 0.2.0, bytes:',len(payload),flush=True)
+          value=os.environ['FTP_SERVER']
+          endpoint=urllib.parse.urlparse(value if '://' in value else 'ftp://'+value)
+          ftp=ftplib.FTP(timeout=15)
+          ftp.connect(socket.gethostbyname(endpoint.hostname),endpoint.port or 21)
+          ftp.login(os.environ['FTP_USERNAME'],os.environ['FTP_PASSWORD'])
+          base=os.environ.get('FTP_SERVER_DIR','').rstrip('/') or '.'
+          app=(base.rsplit('/_incoming',1)[0] or '.') if base.endswith('/_incoming') else base
+          ftp.cwd(app)
+          ftp.cwd('public/downloads')
+          name='portal-whatsapp-asistan.zip'
+          temporary=name+'.uploading'
+          ftp.storbinary('STOR '+temporary,io.BytesIO(payload))
+          assert ftp.size(temporary)==len(payload)
+          ftp.rename(temporary,name)
+          received=bytearray()
+          ftp.retrbinary('RETR '+name,received.extend)
+          assert hashlib.sha256(received).digest()==hashlib.sha256(payload).digest()
+          ftp.quit()
+          print('Published extension ZIP; remote SHA-256 matches:',hashlib.sha256(payload).hexdigest(),flush=True)
+          print('Portal application was not rebuilt or restarted.',flush=True)
+          PY
