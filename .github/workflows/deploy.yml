@@ -17,11 +17,11 @@ jobs:
           FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
         run: |
           python3 -u <<'PY'
-          import os, ftplib, urllib.parse
+          import os, ftplib, urllib.parse, socket
           value = os.environ['FTP_SERVER']
           endpoint = urllib.parse.urlparse(value if '://' in value else 'ftp://' + value)
           ftp = ftplib.FTP(timeout=20)
-          ftp.connect(endpoint.hostname, endpoint.port or 21)
+          ftp.connect(socket.gethostbyname(endpoint.hostname), endpoint.port or 21)
           print('FTP connected', flush=True)
           ftp.login(os.environ['FTP_USERNAME'], os.environ['FTP_PASSWORD'])
           print('FTP authenticated', flush=True)
