@@ -18,7 +18,11 @@ const request = (body, origin = 'https://portal.test') => new Request('https://p
  assert.equal((await route.POST(request({provider:'openai',model:'',apiKey:''},'https://other.test'))).status,403);
  assert.equal((await route.POST(request({provider:'other',model:'',apiKey:''}))).status,400);
  const previous = Object.fromEntries(['CRM_AI_PROVIDER','OPENAI_API_KEY','OPENAI_MODEL'].map(k=>[k,process.env[k]]));
- try { process.env.CRM_AI_PROVIDER='openai';process.env.OPENAI_API_KEY='shared-agent-environment-key';process.env.OPENAI_MODEL='agent-model';const shared=await config.crmSalesAiConfig();assert.equal(shared.apiKey,'shared-agent-environment-key');assert.equal(shared.model,'agent-model'); }
+ try { process.env.CRM_AI_PROVIDER='openai';process.env.OPENAI_API_KEY='shared-agent-environment-key';process.env.OPENAI_MODEL='agent-model';const saved=await config.crmSalesAiConfig();assert.equal(saved.apiKey,'replaced-secret-key');
+   // Saved Claude choice overrides a server OpenAI key (switch without editing cPanel).
+   assert.equal((await route.POST(request({provider:'anthropic',model:'',apiKey:''}))).status,200);const claude=await config.crmSalesAiConfig();assert.equal(claude.provider,'anthropic');assert.equal(claude.apiKey,'private-anthropic-key');
+   // No saved key for the chosen provider: server environment stays the fallback.
+   delete settings.CRM_SALES_ANTHROPIC_API_KEY;settings.CRM_SALES_AI_PROVIDER='anthropic';const shared=await config.crmSalesAiConfig();assert.equal(shared.provider,'openai');assert.equal(shared.apiKey,'shared-agent-environment-key');assert.equal(shared.model,'agent-model'); }
  finally {for(const [key,value] of Object.entries(previous)) {if(value===undefined)delete process.env[key];else process.env[key]=value;}}
- console.log('PASS sales AI settings: admin-only, no key returned, selected-provider isolation, blank-key preservation, key replacement, model selection, origin and input validation. In-memory settings only.');
+ console.log('PASS sales AI settings: admin-only, no key returned, selected-provider isolation, blank-key preservation, key replacement, model selection, saved provider over server environment with environment fallback, origin and input validation. In-memory settings only.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

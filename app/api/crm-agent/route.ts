@@ -4,7 +4,8 @@ import { getCrmKnowledge } from "@/lib/crmKnowledgeStore";
 import { crmKnowledgePrompt } from "@/lib/crmKnowledgeRules";
 import { createCrmDraft } from "@/lib/crmDraftStore";
 import { hydrateCrmOffer } from "@/lib/crmOffer";
-import { crmAiConfig, requestCrmAnalysis } from "@/lib/crmAi";
+import { requestCrmAnalysis } from "@/lib/crmAi";
+import { crmSalesAiConfig } from "@/lib/crmSalesAi";
 import { getPortalUser } from "@/lib/portalYetki";
 import { cosmoPool } from "@/lib/db";
 import { ensureFirmaGenelNotSchema } from "@/lib/firmaGenelNotStore";
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
     if (question.length < 3 || question.length > 12000) return fail("Soru 3-12000 karakter arasında olmalıdır.", 400);
     if (firmaId != null && (!Number.isInteger(firmaId) || firmaId <= 0)) return fail("Geçersiz firma.", 400);
     let config;
-    try { config = crmAiConfig(); } catch (error) { return fail(error instanceof Error ? error.message : "AI yapılandırması eksik.", 503); }
+    try { config = await crmSalesAiConfig(); } catch (error) { return fail(error instanceof Error ? error.message : "AI yapılandırması eksik.", 503); }
 
     await Promise.all([ensureFirmaGenelNotSchema(), ensureMusteriNotSchema()]);
     const pool = await cosmoPool;

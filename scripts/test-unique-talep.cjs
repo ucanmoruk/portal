@@ -23,6 +23,7 @@ const route = compile('app/api/unique-talep/[id]/route.ts', {
   '@/lib/crmCatalog': { async getCrmCatalog() { return { services: [{ ID: 9, Ad: 'pH', Fiyat: 150, ParaBirimi: 'TRY', Metot: 'ISO', Akreditasyon: '' }], packages: [] }; } },
   '@/lib/crmKnowledgeStore': { async getCrmKnowledge() { return { content: {} }; } },
   '@/lib/crmKnowledgeRules': { crmKnowledgePrompt() { return ''; } }, '@/lib/crmPrompt': { CRM_SYSTEM_PROMPT: 'system' },
+  '@/lib/crmSalesAi': { async crmSalesAiConfig() { return {}; } },
   '@/lib/crmAi': { crmAiConfig() { return {}; }, async requestCrmAnalysis() { return { answer: 'Taslak', offer: { ...offer, items: [{ serviceId: 9, quantity: 2 }] } }; } },
   '@/lib/db': { cosmoPool: Promise.resolve(pool) },
   '@/lib/settings': { async getAllSettings() { return { MAIL_USER: 'info@uniqueanalyse.com', MAIL_HOST: 'test.invalid', MAIL_PASS: 'fixture' }; } },
