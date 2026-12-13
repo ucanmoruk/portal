@@ -7,6 +7,7 @@ import { authOptions } from "@/lib/auth";
 import { renderUrlToPdf } from "@/lib/chromiumPdf";
 import { getRaporPdfBaseUrl } from "@/lib/raporPdfBaseUrl";
 import { cosmoPool } from "@/lib/db";
+import { quoteLanguage } from "@/lib/quoteLocale";
 
 function downloadFileName(prefix: string, firmaAdi: unknown) {
   const firstWord = String(firmaAdi || "").trim().split(/\s+/)[0] || "Firma";
@@ -27,7 +28,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const forceDownload = req.nextUrl.searchParams.get("download") === "1";
   const origin = getRaporPdfBaseUrl(req);
   const hideQuoteNumber = req.nextUrl.searchParams.get("hideQuoteNumber") === "1";
-  const reportUrl = `${origin}/teklif-print/${encodeURIComponent(id)}?pdfMode=1${hideQuoteNumber ? "&hideQuoteNumber=1" : ""}`;
+  const language = quoteLanguage(req.nextUrl.searchParams.get("lang"));
+  const reportUrl = `${origin}/teklif-print/${encodeURIComponent(id)}?pdfMode=1${language === "en" ? "&lang=en" : ""}${hideQuoteNumber ? "&hideQuoteNumber=1" : ""}`;
   const cookieHeader = req.headers.get("cookie") || "";
 
   try {
@@ -45,7 +47,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       headerTemplate: "<div></div>",
       footerTemplate: `
         <div style="width:100%;font-family:'JetBrains Mono','Cascadia Mono',Consolas,monospace;font-size:8.5px;color:#6e6e73;padding:0 12mm 4mm 12mm;text-align:right;">
-          Sayfa: <span class="pageNumber"></span> / <span class="totalPages"></span>
+          ${language === "en" ? "Page" : "Sayfa"}: <span class="pageNumber"></span> / <span class="totalPages"></span>
         </div>
       `,
       paperWidth: 8.27,
@@ -67,7 +69,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     });
     const [pdf, firmaResult] = await Promise.all([pdfPromise, firmaPromise]);
 
-    const fileName = downloadFileName("Teklif", firmaResult.recordset?.[0]?.FirmaAd);
+    const fileName = downloadFileName(language === "en" ? "Quotation_EN" : "Teklif", firmaResult.recordset?.[0]?.FirmaAd);
     const disposition = forceDownload ? "attachment" : "inline";
     return new Response(new Uint8Array(pdf), {
       headers: {

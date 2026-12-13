@@ -5,7 +5,9 @@ require.cache[require.resolve('next-auth')] = { exports: { getServerSession: asy
 require.cache[require.resolve('../lib/auth.ts')] = { exports: { authOptions: {} } };
 require.cache[require.resolve('../lib/raporPdfBaseUrl.ts')] = { exports: { getRaporPdfBaseUrl: () => 'http://localhost:1038' } };
 require.cache[require.resolve('../lib/chromiumPdf.ts')] = { exports: { renderUrlToPdf: async (url, options) => {
-  assert.equal(url, 'http://localhost:1038/teklif-print/123?pdfMode=1');
+  const english = url.includes('lang=en');
+  assert.equal(url, `http://localhost:1038/teklif-print/123?pdfMode=1${english ? '&lang=en' : ''}`);
+  assert.ok(options.footerTemplate.includes(english ? 'Page:' : 'Sayfa:'));
   assert.equal(options.cookieHeader, 'session=test');
   assert.ok(options.readyExpression.includes('.quote-print-page'));
   renders++;
@@ -21,13 +23,14 @@ require.cache[require.resolve('../lib/db.ts')] = { exports: { cosmoPool: Promise
 const { GET } = require('../app/api/teklif-print/[id]/pdf/route.ts');
 const { NextRequest } = require('next/server');
 (async () => {
-  for (const download of ['1', '0']) {
-    const response = await GET(new NextRequest(`http://localhost:1038/api/teklif-print/123/pdf?download=${download}`, { headers: { cookie: 'session=test' } }), { params: Promise.resolve({ id: '123' }) });
+  for (const lang of ['tr', 'en']) for (const download of ['1', '0']) {
+    const response = await GET(new NextRequest(`http://localhost:1038/api/teklif-print/123/pdf?download=${download}&lang=${lang}`, { headers: { cookie: 'session=test' } }), { params: Promise.resolve({ id: '123' }) });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), 'application/pdf');
     assert.match(response.headers.get('content-disposition'), download === '1' ? /^attachment/ : /^inline/);
+    assert.ok(response.headers.get('content-disposition').includes(lang === 'en' ? 'Quotation_EN' : 'Teklif'));
     assert.match(await response.text(), /^%PDF-/);
   }
-  assert.equal(renders, 2);
+  assert.equal(renders, 4);
   console.log('PASS: PDF download/preview only read data, forward session, wait for content and return PDF');
 })().catch(error => { console.error(error); process.exitCode = 1; });

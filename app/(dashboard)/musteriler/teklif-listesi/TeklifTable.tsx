@@ -241,6 +241,7 @@ export default function TeklifTable({ userName = "", editor }: { userName?: stri
   const [mailCcInput, setMailCcInput] = useState("");
   const [mailKonu,    setMailKonu]    = useState("");
   const [mailMesaj,   setMailMesaj]   = useState("");
+  const [mailLanguage, setMailLanguage] = useState<"tr" | "en">("tr");
   const [mailSending, setMailSending] = useState(false);
   const [mailErr,     setMailErr]     = useState("");
   const [mailOk,      setMailOk]      = useState(false);
@@ -633,6 +634,7 @@ export default function TeklifTable({ userName = "", editor }: { userName?: stri
 
   // ── mail modal ────────────────────────────────────────────────────────────
   async function openMail(t: Teklif) {
+    setMailLanguage("tr");
     setMailTarget(t); setMailErr(""); setMailOk(false);
     setMailTab("edit");
     setOnayLogs([]);
@@ -675,7 +677,7 @@ export default function TeklifTable({ userName = "", editor }: { userName?: stri
       const r = await fetch(`/api/teklifler/${mailTarget.ID}/mail`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to: mailTo, cc: mailCc, konu: mailKonu, mesaj: mailMesaj }),
+        body: JSON.stringify({ to: mailTo, cc: mailCc, konu: mailKonu, mesaj: mailMesaj, lang: mailLanguage }),
       });
       const j = await r.json();
       if (!r.ok) { setMailErr(j.error || "Gönderilemedi."); return; }
@@ -892,6 +894,7 @@ export default function TeklifTable({ userName = "", editor }: { userName?: stri
                               <button className={styles.editBtn}   onClick={() => openEdit(t)}         title="Düzenle">✏️</button>
                               <button className={styles.editBtn}   onClick={() => openMail(t)}          title="Mail gönder">✉️</button>
                               <button className={styles.editBtn}   onClick={() => window.open(`/teklif-print/${t.ID}`, "_blank")} title="Teklif önizleme / PDF indir">🖨️</button>
+                              <button className={styles.editBtn} onClick={() => window.open(`/teklif-print/${t.ID}?lang=en`, "_blank", "noopener,noreferrer")} title="İngilizce teklif / English quotation">EN</button>
                               <button className={styles.editBtn}   onClick={() => sendToPortal(t)} disabled={portalSendingId === t.ID} title="Müşteri portalına gönder">{portalSendingId === t.ID ? "⏳" : "📤"}</button>
                               <button className={styles.deleteBtn} onClick={() => setDeleteTarget(t)}   title="Sil">🗑</button>
                             </div>
@@ -1401,6 +1404,19 @@ export default function TeklifTable({ userName = "", editor }: { userName?: stri
                   <button className={styles.saveBtn} style={{ marginTop: 20 }} onClick={() => setMailTarget(null)}>Kapat</button>
                 </div>
               : <>
+                  <label style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 24px 0" }}>
+                    Teklif dili
+                    <select value={mailLanguage} disabled={mailSending} onChange={event => {
+                      const lang = event.target.value === "en" ? "en" : "tr";
+                      setMailLanguage(lang);
+                      const reference = `${disLabel(mailTarget.DisTeklifKodu, mailTarget.RevNo)} — ${mailTarget.MusteriAd}`;
+                      setMailKonu(current => current === `Teklif: ${reference}` || current === `Quotation: ${reference}`
+                        ? `${lang === "en" ? "Quotation" : "Teklif"}: ${reference}` : current);
+                    }} style={inputStyle}>
+                      <option value="tr">Türkçe</option>
+                      <option value="en">English</option>
+                    </select>
+                  </label>
                   <div style={{ display: "flex", gap: 8, padding: "14px 24px 0", borderBottom: "1px solid var(--color-border)" }}>
                     <button
                       type="button"
@@ -1429,7 +1445,7 @@ export default function TeklifTable({ userName = "", editor }: { userName?: stri
                     <div className={styles.modalBody} style={{ padding: 0, height: "70vh", background: "#f5f5f7" }}>
                       <iframe
                         title="Mail önizleme"
-                        src={`/api/teklifler/${mailTarget.ID}/mail?mesaj=${encodeURIComponent(mailMesaj)}`}
+                        src={`/api/teklifler/${mailTarget.ID}/mail?mesaj=${encodeURIComponent(mailMesaj)}&lang=${mailLanguage}`}
                         style={{ width: "100%", height: "100%", border: 0, background: "#f5f5f7" }}
                       />
                     </div>

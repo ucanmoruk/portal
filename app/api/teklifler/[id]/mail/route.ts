@@ -10,8 +10,11 @@ import { getAllSettings } from "@/lib/settings";
 import { createTeklifApprovalToken } from "@/lib/teklifApprovalToken";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { quoteLanguage, quoteText, quoteNumber, quotePercent, localizeQuoteRows, type QuoteLanguage } from "@/lib/quoteLocale";
 
 interface TeklifMailSatir {
+  HizmetAdiEn?: string | null;
+  MetotEn?: string | null;
   PaketGrup?: string | null;
   PaketAdi?: string | null;
   Notlar?: string | null;
@@ -41,6 +44,9 @@ export async function POST(
   }
 
   const body = await request.json();
+  const language = quoteLanguage(body.lang);
+  const t = (text: string) => quoteText(language, text);
+  const fmt = (value: unknown) => quoteNumber(value, language);
   const to: string[]  = body.to   || [];
   const cc: string[]  = body.cc   || [];
   const konu: string  = body.konu  || "";
@@ -102,18 +108,18 @@ export async function POST(
     const sRes = await pool.request()
       .input("TeklifID", Number(id))
       .query(`
-        SELECT HizmetAdi, PaketGrup, PaketAdi, Notlar,
-               ISNULL(Adet, 1)          AS Adet,
-               ISNULL(Metot, '')        AS Metot,
-               ISNULL(Akreditasyon, '') AS Akreditasyon,
-               Fiyat, ParaBirimi,
-               ISNULL(Iskonto, 0)       AS Iskonto
-        FROM TeklifKalem
-        WHERE TeklifID = @TeklifID
-        ORDER BY ID
+        SELECT k.HizmetAdi, k.PaketGrup, k.PaketAdi, k.Notlar,
+               ISNULL(k.Adet, 1) AS Adet, ISNULL(k.Metot, '') AS Metot,
+               ISNULL(k.Akreditasyon, '') AS Akreditasyon,
+               k.Fiyat, k.ParaBirimi, ISNULL(k.Iskonto, 0) AS Iskonto,
+               ISNULL(s.AdEn, '') AS HizmetAdiEn, ISNULL(s.MethodEn, '') AS MetotEn
+        FROM TeklifKalem k
+        LEFT JOIN StokAnalizListesi s ON s.ID = k.HizmetID
+        WHERE k.TeklifID = @TeklifID
+        ORDER BY k.ID
       `);
 
-    const satirlar = sRes.recordset as TeklifMailSatir[];
+    const satirlar = localizeQuoteRows(sRes.recordset as TeklifMailSatir[], language);
     const no = h.DisTeklifKodu ? disLabel(h.DisTeklifKodu, h.RevNo) : teklifLabel(h.TeklifNo, h.RevNo);
 
     // Hesaplamalar
@@ -142,7 +148,7 @@ export async function POST(
     const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || "").replace(/\/$/, "");
 
     // Hizmet satır HTML'i
-    const satirHtml = packageDisplayRows(satirlar).map((s, i) => {
+    const satirHtml = packageDisplayRows(satirlar, language).map((s, i) => {
       const adet = Number.parseInt(String(s.Adet ?? ""), 10) || 1;
       const fiyat = Number.parseFloat(String(s.Fiyat ?? "")) || 0;
       const iskonto = Number.parseFloat(String(s.Iskonto ?? "")) || 0;
@@ -154,7 +160,7 @@ export async function POST(
       parts.push(escHtml(s.HizmetAdi || ""));
       if (s.Metot) parts.push(`/ ${escHtml(s.Metot)}`);
       const hizmetLabel = s.UygulananParametreler
-        ? `<strong>${parts.join(" ")}</strong><div style="font-size:11px;margin-top:5px;line-height:1.5;"><strong>Uygulanan parametreler:</strong>${s.UygulananParametreler.map(item => `<div>• ${escHtml(item)}</div>`).join("")}</div>`
+        ? `<strong>${parts.join(" ")}</strong><div style="font-size:11px;margin-top:5px;line-height:1.5;"><strong>${t("Uygulanan parametreler:")}</strong>${s.UygulananParametreler.map(item => `<div>• ${escHtml(item)}</div>`).join("")}</div>`
         : parts.join(" ");
 
       return `
@@ -162,7 +168,7 @@ export async function POST(
           <td style="padding:6px 8px;border-bottom:1px solid #eaeaea;text-align:center;color:#6e6e73;">${i + 1}.</td>
           <td style="padding:6px 8px;border-bottom:1px solid #eaeaea;color:#1d1d1f;">${hizmetLabel}</td>
           <td style="padding:6px 8px;border-bottom:1px solid #eaeaea;text-align:center;color:#1d1d1f;">${adet}</td>
-          <td style="padding:6px 8px;border-bottom:1px solid #eaeaea;text-align:right;color:#1d1d1f;">${fmt(fiyat)} ${escHtml(fmtPb(s.ParaBirimi))}${iskonto > 0 ? ` (-%${iskonto})` : ""}</td>
+          <td style="padding:6px 8px;border-bottom:1px solid #eaeaea;text-align:right;color:#1d1d1f;">${fmt(fiyat)} ${escHtml(fmtPb(s.ParaBirimi))}${iskonto > 0 ? ` (-${quotePercent(iskonto, language)})` : ""}</td>
           <td style="padding:6px 8px;border-bottom:1px solid #eaeaea;text-align:right;font-weight:600;color:#1d1d1f;">${fmt(net)} ${escHtml(fmtPb(s.ParaBirimi))}</td>
         </tr>`;
     }).join("");
@@ -175,6 +181,7 @@ export async function POST(
       </tr>` : "";
 
     const html = buildHtmlV4({
+      language,
       sirketAdi, sirketWeb, sirketEmail, sirketAdres,
       no, tarih: h.Tarih, musteriAd: h.MusteriAd,
       musteriYetkili: h.MusteriYetkili, teklifVeren: h.TeklifVeren,
@@ -204,7 +211,7 @@ export async function POST(
       from:    mailFrom,
       to:      to.join(", "),
       cc:      cc.length ? cc.join(", ") : undefined,
-      subject: konu || `Fiyat Teklifimiz — ${no} | ${sirketAdi}`,
+      subject: konu || `${t("Fiyat Teklifimiz")} — ${no} | ${sirketAdi}`,
       html,
       attachments,
     });
@@ -241,7 +248,8 @@ export async function GET(
   }
 
   try {
-    const html = await buildPreviewHtml(id, new URL(request.url).searchParams.get("mesaj") || "");
+    const query = new URL(request.url).searchParams;
+    const html = await buildPreviewHtml(id, query.get("mesaj") || "", quoteLanguage(query.get("lang")));
     return new Response(html, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
@@ -254,7 +262,9 @@ export async function GET(
   }
 }
 
-async function buildPreviewHtml(id: string, mesaj: string) {
+async function buildPreviewHtml(id: string, mesaj: string, language: QuoteLanguage) {
+  const t = (text: string) => quoteText(language, text);
+  const fmt = (value: unknown) => quoteNumber(value, language);
   await ensureTeklifPackageSchema();
   const pool = await cosmoPool;
   const cfg = await getAllSettings();
@@ -286,18 +296,18 @@ async function buildPreviewHtml(id: string, mesaj: string) {
   const sRes = await pool.request()
     .input("TeklifID", Number(id))
     .query(`
-      SELECT HizmetAdi, PaketGrup, PaketAdi, Notlar,
-             ISNULL(Adet, 1)          AS Adet,
-             ISNULL(Metot, '')        AS Metot,
-             ISNULL(Akreditasyon, '') AS Akreditasyon,
-             Fiyat, ParaBirimi,
-             ISNULL(Iskonto, 0)       AS Iskonto
-      FROM TeklifKalem
-      WHERE TeklifID = @TeklifID
-      ORDER BY ID
+      SELECT k.HizmetAdi, k.PaketGrup, k.PaketAdi, k.Notlar,
+             ISNULL(k.Adet, 1) AS Adet, ISNULL(k.Metot, '') AS Metot,
+             ISNULL(k.Akreditasyon, '') AS Akreditasyon,
+             k.Fiyat, k.ParaBirimi, ISNULL(k.Iskonto, 0) AS Iskonto,
+             ISNULL(s.AdEn, '') AS HizmetAdiEn, ISNULL(s.MethodEn, '') AS MetotEn
+      FROM TeklifKalem k
+      LEFT JOIN StokAnalizListesi s ON s.ID = k.HizmetID
+      WHERE k.TeklifID = @TeklifID
+      ORDER BY k.ID
     `);
 
-  const satirlar = sRes.recordset as TeklifMailSatir[];
+  const satirlar = localizeQuoteRows(sRes.recordset as TeklifMailSatir[], language);
   const kdvOran = Number.parseInt(String(h.KdvOran ?? ""), 10) || 20;
   const genelIsk = Number.parseFloat(String(h.GenelIskonto ?? "")) || 0;
   let araToplam = 0;
@@ -318,7 +328,7 @@ async function buildPreviewHtml(id: string, mesaj: string) {
   });
   const pb = Object.entries(pbCount).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "TRY";
 
-  const satirHtml = packageDisplayRows(satirlar).map((s, i) => {
+  const satirHtml = packageDisplayRows(satirlar, language).map((s, i) => {
     const adet = Number.parseInt(String(s.Adet ?? ""), 10) || 1;
     const fiyat = Number.parseFloat(String(s.Fiyat ?? "")) || 0;
     const iskonto = Number.parseFloat(String(s.Iskonto ?? "")) || 0;
@@ -328,7 +338,7 @@ async function buildPreviewHtml(id: string, mesaj: string) {
     parts.push(escHtml(s.HizmetAdi || ""));
     if (s.Metot) parts.push(`/ ${escHtml(s.Metot)}`);
     const hizmetLabel = s.UygulananParametreler
-        ? `<strong>${parts.join(" ")}</strong><div style="font-size:11px;margin-top:5px;line-height:1.5;"><strong>Uygulanan parametreler:</strong>${s.UygulananParametreler.map(item => `<div>• ${escHtml(item)}</div>`).join("")}</div>`
+        ? `<strong>${parts.join(" ")}</strong><div style="font-size:11px;margin-top:5px;line-height:1.5;"><strong>${t("Uygulanan parametreler:")}</strong>${s.UygulananParametreler.map(item => `<div>• ${escHtml(item)}</div>`).join("")}</div>`
         : parts.join(" ");
 
     return `
@@ -336,7 +346,7 @@ async function buildPreviewHtml(id: string, mesaj: string) {
         <td style="padding:6px 8px;border-bottom:1px solid #eaeaea;text-align:center;color:#6e6e73;">${i + 1}.</td>
         <td style="padding:6px 8px;border-bottom:1px solid #eaeaea;color:#1d1d1f;">${hizmetLabel}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #eaeaea;text-align:center;color:#1d1d1f;">${adet}</td>
-        <td style="padding:6px 8px;border-bottom:1px solid #eaeaea;text-align:right;color:#1d1d1f;">${fmt(fiyat)} ${escHtml(fmtPb(s.ParaBirimi))}${iskonto > 0 ? ` (-%${iskonto})` : ""}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #eaeaea;text-align:right;color:#1d1d1f;">${fmt(fiyat)} ${escHtml(fmtPb(s.ParaBirimi))}${iskonto > 0 ? ` (-${quotePercent(iskonto, language)})` : ""}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #eaeaea;text-align:right;font-weight:600;color:#1d1d1f;">${fmt(net)} ${escHtml(fmtPb(s.ParaBirimi))}</td>
       </tr>`;
   }).join("");
@@ -349,6 +359,7 @@ async function buildPreviewHtml(id: string, mesaj: string) {
 
   const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || "").replace(/\/$/, "");
   return buildHtmlV4({
+    language,
     sirketAdi, sirketWeb, sirketEmail, sirketAdres,
     no: h.DisTeklifKodu ? disLabel(h.DisTeklifKodu, h.RevNo) : teklifLabel(h.TeklifNo, h.RevNo),
     tarih: h.Tarih,
@@ -374,6 +385,7 @@ async function buildPreviewHtml(id: string, mesaj: string) {
 }
 
 function buildHtml(p: {
+  language?: QuoteLanguage;
   sirketAdi: string; sirketWeb: string; sirketEmail: string; sirketAdres: string;
   no: string; tarih: string; musteriAd: string; musteriYetkili: string; teklifVeren: string;
   teklifKonusu: string; mesaj: string; notlar: string;
@@ -538,6 +550,9 @@ function buildHtml(p: {
 void buildHtml;
 
 function buildHtmlV4(p: Parameters<typeof buildHtml>[0]) {
+  const language = p.language || "tr";
+  const t = (text: string) => quoteText(language, text);
+  const fmt = (value: unknown) => quoteNumber(value, language);
   const {
     sirketAdi, sirketEmail,
     no, tarih, musteriAd, musteriYetkili, teklifVeren,
@@ -549,16 +564,16 @@ function buildHtmlV4(p: Parameters<typeof buildHtml>[0]) {
   void _iskontoSatirHtml;
 
   const approvalToken = createTeklifApprovalToken(teklifId);
-  const onayUrl = baseUrl ? `${baseUrl}/api/teklifler/${teklifId}/onay?token=${encodeURIComponent(approvalToken)}` : "#";
+  const onayUrl = baseUrl ? `${baseUrl}/api/teklifler/${teklifId}/onay?token=${encodeURIComponent(approvalToken)}&lang=${language}` : "#";
   const logoUrl = logoSrc ?? (baseUrl ? `${baseUrl}/unique-logo.png` : "");
   const sealUrl = sealSrc ?? (baseUrl ? `${baseUrl}/unique-seal.png` : "");
 
   return `<!DOCTYPE html>
-<html lang="tr">
+<html lang="${language}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Fiyat Teklifimiz ${escHtml(no)}</title>
+  <title>${t("Fiyat Teklifimiz")} ${escHtml(no)}</title>
   <style>
     /* Mobil — küçük ekranlarda logo + başlık alt alta, footer alt alta */
     @media only screen and (max-width: 540px) {
@@ -576,72 +591,72 @@ function buildHtmlV4(p: Parameters<typeof buildHtml>[0]) {
           ${logoUrl ? `<img src="${logoUrl}" alt="${escHtml(sirketAdi)}" style="height:45px;width:auto;display:block;">` : `<div style="font-weight:800;font-size:18px;">${escHtml(sirketAdi)}</div>`}
         </td>
         <td class="v4-header-title" style="vertical-align:top;width:50%;text-align:right;font-size:21px;font-weight:900;letter-spacing:.8px;padding-top:15px;">
-          FİYAT TEKLİFİ
+          ${t("FİYAT TEKLİFİ")}
         </td>
       </tr>
     </table>
     <table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:18px;">
       <tr>
-        <td style="font-weight:700;width:120px;padding:2px 8px 2px 0;">Referans No:</td>
+        <td style="font-weight:700;width:120px;padding:2px 8px 2px 0;">${t("Referans No:")}</td>
         <td style="padding:2px 8px;white-space:nowrap;">${escHtml(no)}</td>
         <td style="text-align:right;padding:2px 0;">${escHtml(tarih)}</td>
       </tr>
     </table>
-    <div style="font-weight:700;font-size:11px;margin-top:30px;margin-bottom:8px;">Sayın,</div>
+    <div style="font-weight:700;font-size:11px;margin-top:30px;margin-bottom:8px;">${t("Sayın,")}</div>
     <div style="font-weight:800;font-size:11px;">${escHtml(musteriAd)}</div>
     ${musteriYetkili ? `<div style="font-size:11px;margin-top:2px;">${escHtml(musteriYetkili)}</div>` : ""}
-    <div style="margin-top:18px;">Hizmet teklifimiz aşağıdaki gibidir.</div>
+    <div style="margin-top:18px;">${t("Hizmet teklifimiz aşağıdaki gibidir.")}</div>
     ${mesaj ? `<div style="margin-top:14px;white-space:pre-wrap;">${escHtml(mesaj)}</div>` : ""}
     <table style="width:100%;border-collapse:collapse;margin-top:22px;font-size:10.5px;">
       <thead>
         <tr>
           <th style="width:36px;text-align:center;padding:7px 8px;border-bottom:1.5px solid #444;">No</th>
-          <th style="text-align:left;padding:7px 8px;border-bottom:1.5px solid #444;">Açıklama</th>
-          <th style="width:60px;text-align:center;padding:7px 8px;border-bottom:1.5px solid #444;">Adet</th>
-          <th style="width:120px;text-align:right;padding:7px 8px;border-bottom:1.5px solid #444;">Birim Fiyat</th>
-          <th style="width:130px;text-align:right;padding:7px 8px;border-bottom:1.5px solid #444;">Toplam Fiyat</th>
+          <th style="text-align:left;padding:7px 8px;border-bottom:1.5px solid #444;">${t("Açıklama")}</th>
+          <th style="width:60px;text-align:center;padding:7px 8px;border-bottom:1.5px solid #444;">${t("Adet")}</th>
+          <th style="width:120px;text-align:right;padding:7px 8px;border-bottom:1.5px solid #444;">${t("Birim Fiyat")}</th>
+          <th style="width:130px;text-align:right;padding:7px 8px;border-bottom:1.5px solid #444;">${t("Toplam Fiyat")}</th>
         </tr>
       </thead>
       <tbody>${satirHtml}</tbody>
     </table>
     <table style="width:100%;border-collapse:collapse;margin-top:18px;border:2px solid #4A46E5;font-size:11.5px;">
       <tr>
-        <td style="padding:12px 14px 3px;">Ara Toplam:</td>
+        <td style="padding:12px 14px 3px;">${t("Ara Toplam:")}</td>
         <td style="padding:12px 14px 3px;text-align:right;">${fmt(araToplam)} ${escHtml(fmtPb(pb))}</td>
       </tr>
       ${genelIsk > 0 ? `
       <tr>
-        <td style="padding:3px 14px;">İskonto (%${genelIsk}):</td>
+        <td style="padding:3px 14px;">${t("İskonto")} (${quotePercent(genelIsk, language)}):</td>
         <td style="padding:3px 14px;text-align:right;">${fmt(araToplam * genelIsk / 100)} ${escHtml(fmtPb(pb))}</td>
       </tr>` : ""}
       <tr>
-        <td style="padding:3px 14px;">KDV (%${kdvOran}):</td>
+        <td style="padding:3px 14px;">${t("KDV")} (${quotePercent(kdvOran, language)}):</td>
         <td style="padding:3px 14px;text-align:right;">${fmt(kdvTutar)} ${escHtml(fmtPb(pb))}</td>
       </tr>
       <tr>
-        <td style="padding:8px 14px 12px;font-weight:700;border-top:1px solid #d6dee8;">Genel Toplam:</td>
+        <td style="padding:8px 14px 12px;font-weight:700;border-top:1px solid #d6dee8;">${t("Genel Toplam:")}</td>
         <td style="padding:8px 14px 12px;text-align:right;font-weight:700;border-top:1px solid #d6dee8;">${fmt(genelToplam)} ${escHtml(fmtPb(pb))}</td>
       </tr>
     </table>
     <div style="margin-top:22px;font-size:9.5px;line-height:1.5;">
-      <div style="font-weight:700;font-size:10px;margin-bottom:4px;">Notlar:</div>
-      <p style="margin:0;">Teklifimizin geçerlilik süresi 30 gündür.</p>
-      <p style="margin:0;">“*” işaretli analizler TÜRKAK tarafından TS EN ISO/IEC 17025'e göre akreditasyon kapsamımızda yer almaktadır.</p>
-      <p style="margin:0;">Numune gönderimi kargo ile yapıldığında, kargo ücreti göndericiye aittir.</p>
+      <div style="font-weight:700;font-size:10px;margin-bottom:4px;">${t("Notlar:")}</div>
+      <p style="margin:0;">${t("Teklifimizin geçerlilik süresi 30 gündür.")}</p>
+      <p style="margin:0;">${t("“*” işaretli analizler TÜRKAK tarafından TS EN ISO/IEC 17025'e göre akreditasyon kapsamımızda yer almaktadır.")}</p>
+      <p style="margin:0;">${t("Numune gönderimi kargo ile yapıldığında, kargo ücreti göndericiye aittir.")}</p>
       ${notlar ? `<p style="margin:10px 0 0;font-weight:600;">${escHtml(notlar)}</p>` : ""}
     </div>
     <div style="margin-top:34px;text-align:right;">
       <div style="text-align:right;min-width:200px;margin-left:auto;display:inline-block;">
-        <a href="${onayUrl}" style="display:inline-block;margin-top:14px;padding:10px 18px;background:#4A46E5;color:#ffffff;text-decoration:none;font-weight:700;border-radius:6px;font-size:12px;">Onaylıyorum</a>
+        <a href="${onayUrl}" style="display:inline-block;margin-top:14px;padding:10px 18px;background:#4A46E5;color:#ffffff;text-decoration:none;font-weight:700;border-radius:6px;font-size:12px;">${t("Onaylıyorum")}</a>
         <div style="font-size:13px;letter-spacing:-1px;">_______________</div>
-        <div style="font-weight:700;font-size:11px;letter-spacing:.5px;">ONAYLAYAN</div>
-        <div style="font-size:10px;color:#6e6e73;">Kaşe / İmza</div> 
+        <div style="font-weight:700;font-size:11px;letter-spacing:.5px;">${t("ONAYLAYAN")}</div>
+        <div style="font-size:10px;color:#6e6e73;">${t("Kaşe / İmza")}</div>
       </div>
     </div>
     <div style="margin-top:30px;display:flex;align-items:flex-end;">
       <div style="text-align:center;">
-        <div style="font-weight:700;font-size:11px;margin-bottom:10px;">Teklifi Hazırlayan</div>
-        <div style="display:inline-block;background:#e8f4f8;color:#4A46E5;border:1px solid #b8dbe3;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:600;margin-bottom:8px;">✓ E-İmzalıdır</div>
+        <div style="font-weight:700;font-size:11px;margin-bottom:10px;">${t("Teklifi Hazırlayan")}</div>
+        <div style="display:inline-block;background:#e8f4f8;color:#4A46E5;border:1px solid #b8dbe3;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:600;margin-bottom:8px;">${t("✓ E-İmzalıdır")}</div>
         <div style="font-weight:600;font-size:11px;">${escHtml(teklifVeren || "—")}</div>
       </div>
       ${sealUrl ? `<div style="margin-left:auto;text-align:right;"><img src="${sealUrl}" alt="" style="height:90px;width:auto;"></div>` : ""}
@@ -649,8 +664,8 @@ function buildHtmlV4(p: Parameters<typeof buildHtml>[0]) {
     <table class="v4-footer-table" role="presentation" style="width:100%;border-collapse:collapse;margin-top:30px;font-size:8.5px;color:#6e6e73;">
       <tr>
         <td style="width:33.33%;text-align:left;">${escHtml(sirketEmail || "info@uniqueanalyse.com")}</td>
-        <td style="width:33.33%;text-align:center;">F.01.PR.03 – Yayın Tarihi: 27.09.2023</td>
-        <td style="width:33.33%;text-align:right;">Sayfa: 1 / 1</td>
+        <td style="width:33.33%;text-align:center;">F.01.PR.03 – ${t("Yayın Tarihi:")} 27.09.2023</td>
+        <td style="width:33.33%;text-align:right;">${t("Sayfa:")} 1 / 1</td>
       </tr>
     </table>
   </div>

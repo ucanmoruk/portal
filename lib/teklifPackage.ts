@@ -7,7 +7,7 @@ type DisplayRow = PackageFields & {
 const quantity = (row: DisplayRow) => Number.parseInt(String(row.Adet ?? ""), 10) || 1;
 const price = (row: DisplayRow) => Number.parseFloat(String(row.Fiyat ?? "")) || 0;
 const discount = (row: DisplayRow) => Number.parseFloat(String(row.Iskonto ?? "")) || 0;
-export function packageDisplayRows<T extends DisplayRow>(rows: T[]): (T & { UygulananParametreler?: string[] })[] {
+export function packageDisplayRows<T extends DisplayRow>(rows: T[], language: "tr" | "en" = "tr"): (T & { UygulananParametreler?: string[] })[] {
   const groups = new Map<string, T[]>();
   for (const row of rows) if (row.PaketGrup && row.PaketAdi) {
     const key = JSON.stringify([row.PaketGrup, row.ParaBirimi || "TRY"]);
@@ -24,7 +24,7 @@ export function packageDisplayRows<T extends DisplayRow>(rows: T[]): (T & { Uygu
     const adet = sameQuantity ? quantity(row) : 1;
     const total = members.reduce((sum, item) => sum + quantity(item) * price(item) * (1 - discount(item) / 100), 0);
     return [{ ...row, HizmetAdi: row.PaketAdi, Adet: adet, Fiyat: total / adet, Iskonto: 0, Metot: "", Akreditasyon: "", Notlar: "",
-      UygulananParametreler: members.map(item => `${String(item.Akreditasyon || "").trim().toLowerCase() === "var" ? "* " : ""}${item.HizmetAdi || ""}${item.Metot ? ` / ${item.Metot}` : ""}${!sameQuantity ? ` (${quantity(item)} adet)` : ""}${item.Notlar ? ` — ${item.Notlar}` : ""}`),
+      UygulananParametreler: members.map(item => `${String(item.Akreditasyon || "").trim().toLowerCase() === "var" ? "* " : ""}${item.HizmetAdi || ""}${item.Metot ? ` / ${item.Metot}` : ""}${!sameQuantity ? ` (${quantity(item)} ${language === "en" ? "pcs" : "adet"})` : ""}${item.Notlar ? ` — ${item.Notlar}` : ""}`),
     }];
   });
 }

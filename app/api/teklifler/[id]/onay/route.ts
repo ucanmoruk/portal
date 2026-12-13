@@ -5,6 +5,7 @@ import nodemailer from "nodemailer";
 import { cosmoPool } from "@/lib/db";
 import { getAllSettings } from "@/lib/settings";
 import { verifyTeklifApprovalToken } from "@/lib/teklifApprovalToken";
+import { quoteLanguage, quoteText, type QuoteLanguage } from "@/lib/quoteLocale";
 
 type TeklifOnayRow = {
   ID: number;
@@ -105,9 +106,9 @@ async function writeLog(req: NextRequest, teklif: TeklifOnayRow, action: "Onayla
     `);
 }
 
-function page(title: string, content: string, status = 200) {
+function page(title: string, content: string, status = 200, language: QuoteLanguage = "tr") {
   return new Response(`<!DOCTYPE html>
-<html lang="tr">
+<html lang="${language}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -151,17 +152,18 @@ function page(title: string, content: string, status = 200) {
   });
 }
 
-function invalidLinkPage() {
-  return page("Gecersiz baglanti", `
+function invalidLinkPage(language: QuoteLanguage) {
+  const t = (text: string) => quoteText(language, text);
+  return page(t("Gecersiz baglanti"), `
     <div class="header">
       <img class="logo" src="/unique-logo.png" alt="Unique">
-      <div class="title">TEKLİF ONAYI</div>
+      <div class="title">${t("TEKLİF ONAYI")}</div>
     </div>
     <div class="box">
-      <h1 style="margin:0 0 8px;font-size:18px;color:#b42318;">Bağlantı geçersiz veya süresi dolmuş</h1>
-      <p style="margin:0;">Güvenlik nedeniyle teklif bilgileri yalnızca size gönderilen onay bağlantısı ile görüntülenebilir.</p>
+      <h1 style="margin:0 0 8px;font-size:18px;color:#b42318;">${t("Bağlantı geçersiz veya süresi dolmuş")}</h1>
+      <p style="margin:0;">${t("Güvenlik nedeniyle teklif bilgileri yalnızca size gönderilen onay bağlantısı ile görüntülenebilir.")}</p>
     </div>
-  `, 403);
+  `, 403, language);
 }
 
 // Tek-kullanımlık token kontrolü: TeklifOnayLog'da bu teklif için zaten
@@ -185,97 +187,102 @@ async function findFinalDecision(teklifId: number) {
   return res.recordset[0] as { Aksiyon: string; MusteriAd: string; MusteriYetkili: string; IpAdresi: string; Tarih: string } | undefined;
 }
 
-function alreadyDecidedPage(d: { Aksiyon: string; MusteriAd: string; MusteriYetkili: string; IpAdresi: string; Tarih: string }) {
+function alreadyDecidedPage(d: { Aksiyon: string; MusteriAd: string; MusteriYetkili: string; IpAdresi: string; Tarih: string }, language: QuoteLanguage) {
+  const t = (text: string) => quoteText(language, text);
   const isReject = d.Aksiyon === "Reddedildi";
   const color = isReject ? "#b42318" : "#15803d";
-  const baslik = isReject ? "Teklif daha önce reddedildi" : "Teklif daha önce onaylandı";
-  return page("Karar verilmiş", `
+  const baslik = t(isReject ? "Teklif daha önce reddedildi" : "Teklif daha önce onaylandı");
+  return page(t("Karar verilmiş"), `
     <div class="header">
       <img class="logo" src="/unique-logo.png" alt="Unique">
-      <div class="title">TEKLİF ONAYI</div>
+      <div class="title">${t("TEKLİF ONAYI")}</div>
     </div>
     <div class="box">
       <h1 style="margin:0 0 14px;font-size:18px;color:${color};">${baslik}</h1>
-      <p style="margin:0 0 8px;">Bu teklif için karar daha önce verilmiş ve kayıt altına alınmıştır. Aynı bağlantı tekrar kullanılamaz.</p>
+      <p style="margin:0 0 8px;">${t("Bu teklif için karar daha önce verilmiş ve kayıt altına alınmıştır. Aynı bağlantı tekrar kullanılamaz.")}</p>
       <div style="margin-top:14px;font-size:11px;line-height:1.7;color:#1d1d1f;">
-        <div><strong>Karar:</strong> ${escHtml(d.Aksiyon)}</div>
-        <div><strong>Tarih:</strong> ${escHtml(d.Tarih)}</div>
-        ${d.MusteriAd ? `<div><strong>Firma:</strong> ${escHtml(d.MusteriAd)}</div>` : ""}
-        ${d.MusteriYetkili ? `<div><strong>Yetkili:</strong> ${escHtml(d.MusteriYetkili)}</div>` : ""}
+        <div><strong>${t("Karar:")}</strong> ${escHtml(t(d.Aksiyon))}</div>
+        <div><strong>${t("Tarih:")}</strong> ${escHtml(d.Tarih)}</div>
+        ${d.MusteriAd ? `<div><strong>${t("Firma:")}</strong> ${escHtml(d.MusteriAd)}</div>` : ""}
+        ${d.MusteriYetkili ? `<div><strong>${t("Yetkili:")}</strong> ${escHtml(d.MusteriYetkili)}</div>` : ""}
         ${d.IpAdresi ? `<div><strong>IP:</strong> ${escHtml(d.IpAdresi)}</div>` : ""}
       </div>
-      <p style="margin:14px 0 0;font-size:10.5px;color:#6e6e73;">Sorularınız için bize iletişim adresinden ulaşabilirsiniz.</p>
+      <p style="margin:14px 0 0;font-size:10.5px;color:#6e6e73;">${t("Sorularınız için bize iletişim adresinden ulaşabilirsiniz.")}</p>
     </div>
-  `, 410);
+  `, 410, language);
 }
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const language = quoteLanguage(req.nextUrl.searchParams.get("lang"));
+  const t = (text: string) => quoteText(language, text);
   const { id } = await params;
-  if (!id || Number.isNaN(Number(id))) return page("Gecersiz teklif", "<h1>Gecersiz teklif baglantisi.</h1>", 400);
+  if (!id || Number.isNaN(Number(id))) return page(t("Gecersiz teklif"), `<h1>${t("Gecersiz teklif baglantisi.")}</h1>`, 400, language);
 
   const token = req.nextUrl.searchParams.get("token");
-  if (!verifyTeklifApprovalToken(token, id)) return invalidLinkPage();
+  if (!verifyTeklifApprovalToken(token, id)) return invalidLinkPage(language);
 
   // Tek-kullanımlık: aynı teklif için zaten Onaylandı/Reddedildi log'u varsa
   // mevcut kararı göster, formu tekrar açma.
   const existing = await findFinalDecision(Number(id));
-  if (existing) return alreadyDecidedPage(existing);
+  if (existing) return alreadyDecidedPage(existing, language);
 
   const teklif = await getTeklif(id);
-  if (!teklif) return page("Teklif bulunamadi", "<h1>Teklif bulunamadi.</h1>", 404);
+  if (!teklif) return page(t("Teklif bulunamadi"), `<h1>${t("Teklif bulunamadi.")}</h1>`, 404, language);
 
   const no = disLabel(teklif.DisTeklifKodu, teklif.RevNo);
-  return page("Teklif Onayi", `
+  return page(t("Teklif Onayi"), `
     <div class="header">
       <img class="logo" src="/unique-logo.png" alt="Unique">
-      <div class="title">TEKLİF ONAYI</div>
+      <div class="title">${t("TEKLİF ONAYI")}</div>
     </div>
     <table class="meta">
-      <tr><td class="label">Referans No:</td><td style="white-space:nowrap;font-weight:700;">${escHtml(no)}</td><td style="text-align:right;">${escHtml(teklif.Tarih || "-")}</td></tr>
+      <tr><td class="label">${t("Referans No:")}</td><td style="white-space:nowrap;font-weight:700;">${escHtml(no)}</td><td style="text-align:right;">${escHtml(teklif.Tarih || "-")}</td></tr>
     </table>
-    <div style="font-weight:800;margin-bottom:8px;">Sayin,</div>
+    <div style="font-weight:800;margin-bottom:8px;">${t("Sayin,")}</div>
     <div style="font-weight:900;">${escHtml(teklif.MusteriAd || "-")}</div>
     ${teklif.MusteriYetkili ? `<div>${escHtml(teklif.MusteriYetkili)}</div>` : ""}
     <div class="box">
-      <div><strong>Firma:</strong> ${escHtml(teklif.MusteriAd || "-")}</div>
-      <div><strong>Yetkili:</strong> ${escHtml(teklif.MusteriYetkili || "-")}</div>
-      <div><strong>Durum:</strong> ${escHtml(teklif.TeklifDurum || "-")}</div>
+      <div><strong>${t("Firma:")}</strong> ${escHtml(teklif.MusteriAd || "-")}</div>
+      <div><strong>${t("Yetkili:")}</strong> ${escHtml(teklif.MusteriYetkili || "-")}</div>
+      <div><strong>${t("Durum:")}</strong> ${escHtml(t(teklif.TeklifDurum || "-"))}</div>
     </div>
-    <p>Bu teklif icin onay verebilir veya revizyon/red talebinizi aciklama ile iletebilirsiniz.</p>
+    <p>${t("Bu teklif icin onay verebilir veya revizyon/red talebinizi aciklama ile iletebilirsiniz.")}</p>
     <div class="actions">
       <form method="POST">
         <input type="hidden" name="token" value="${escHtml(token)}">
         <input type="hidden" name="action" value="approve">
-        <button class="approve" type="submit">ONAYLIYORUM</button>
+        <button class="approve" type="submit">${t("ONAYLIYORUM")}</button>
       </form>
       <form method="POST">
         <input type="hidden" name="token" value="${escHtml(token)}">
         <input type="hidden" name="action" value="reject">
-        <textarea name="aciklama" placeholder="Red / revizyon aciklamasi" required></textarea>
-        <button class="reject" type="submit">RED / REVIZYON TALEBI</button>
+        <textarea name="aciklama" placeholder="${t("Red / revizyon aciklamasi")}" required></textarea>
+        <button class="reject" type="submit">${t("RED / REVIZYON TALEBI")}</button>
       </form>
     </div>
-    <p class="hint">Bu islem IP, tarih ve firma bilgisi ile kayit altina alinir.</p>
-    <div class="footer"><span>info@uniqueanalyse.com</span><span>F.01.PR.03 - Yayin Tarihi: 27.09.2023</span><span>Sayfa: 1 / 1</span></div>
-  `);
+    <p class="hint">${t("Bu islem IP, tarih ve firma bilgisi ile kayit altina alinir.")}</p>
+    <div class="footer"><span>info@uniqueanalyse.com</span><span>F.01.PR.03 - ${t("Yayin Tarihi:")} 27.09.2023</span><span>${t("Sayfa:")} 1 / 1</span></div>
+  `, 200, language);
 }
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const language = quoteLanguage(req.nextUrl.searchParams.get("lang"));
+  const t = (text: string) => quoteText(language, text);
   const { id } = await params;
-  if (!id || Number.isNaN(Number(id))) return page("Gecersiz teklif", "<h1>Gecersiz teklif baglantisi.</h1>", 400);
+  if (!id || Number.isNaN(Number(id))) return page(t("Gecersiz teklif"), `<h1>${t("Gecersiz teklif baglantisi.")}</h1>`, 400, language);
 
   const form = await req.formData();
   const token = String(form.get("token") || "");
-  if (!verifyTeklifApprovalToken(token, id)) return invalidLinkPage();
+  if (!verifyTeklifApprovalToken(token, id)) return invalidLinkPage(language);
 
   // Tek-kullanımlık: race condition'lara karşı POST'ta da kontrol et
   const existing = await findFinalDecision(Number(id));
-  if (existing) return alreadyDecidedPage(existing);
+  if (existing) return alreadyDecidedPage(existing, language);
 
   const action = String(form.get("action") || "approve") === "reject" ? "reject" : "approve";
   const aciklama = String(form.get("aciklama") || "").trim();
   const teklif = await getTeklif(id);
-  if (!teklif) return page("Teklif bulunamadi", "<h1>Teklif bulunamadi.</h1>", 404);
+  if (!teklif) return page(t("Teklif bulunamadi"), `<h1>${t("Teklif bulunamadi.")}</h1>`, 404, language);
 
   const cfg = await getAllSettings();
   const mailHost = cfg.MAIL_HOST || process.env.MAIL_HOST || "";
@@ -314,15 +321,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       html: `
         <p><strong>${isReject ? "Teklif icin red/revizyon talebi iletildi." : "Teklifinizi onaylıyorum."}</strong></p>
         <p><strong>Teklif:</strong> ${escHtml(no)}</p>
-        <p><strong>Firma:</strong> ${escHtml(teklif.MusteriAd)}</p>
-        <p><strong>Yetkili:</strong> ${escHtml(teklif.MusteriYetkili)}</p>
+        <p><strong>${t("Firma:")}</strong> ${escHtml(teklif.MusteriAd)}</p>
+        <p><strong>${t("Yetkili:")}</strong> ${escHtml(teklif.MusteriYetkili)}</p>
         <p><strong>E-posta:</strong> ${escHtml(teklif.MusteriEmail)}</p>
-        ${aciklama ? `<p><strong>Açıklama:</strong><br>${escHtml(aciklama).replace(/\n/g, "<br>")}</p>` : ""}
+        ${aciklama ? `<p><strong>${t("Açıklama:")}</strong><br>${escHtml(aciklama).replace(/\n/g, "<br>")}</p>` : ""}
       `,
     });
   }
 
-  const okTitle = action === "reject" ? "Talep alindi" : "Teklif onaylandı";
+  const okTitle = t(action === "reject" ? "Talep alindi" : "Teklif onaylandı");
   const color = action === "reject" ? "#b42318" : "#15803d";
   const message = action === "reject"
     ? "Red / revizyon talebiniz kayit altına alındı ve bize iletildi."
@@ -331,13 +338,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   return page(okTitle, `
     <div class="header">
       <img class="logo" src="/unique-logo.png" alt="Unique">
-      <div class="title">TEKLİF ONAYI</div>
+      <div class="title">${t("TEKLİF ONAYI")}</div>
     </div>
     <div class="box">
       <h1 style="margin:0 0 8px;font-size:18px;color:${color};">${escHtml(okTitle)}</h1>
-      <p style="margin:0;"><strong>${escHtml(no)}</strong> referanslı teklif icin işleminiz tamamlandı.</p>
-      <p style="margin:12px 0 0;">${escHtml(message)}</p>
-      ${aciklama ? `<p style="margin:12px 0 0;"><strong>Açıklama:</strong><br>${escHtml(aciklama).replace(/\n/g, "<br>")}</p>` : ""}
+      <p style="margin:0;"><strong>${escHtml(no)}</strong> ${t("referanslı teklif icin işleminiz tamamlandı.")}</p>
+      <p style="margin:12px 0 0;">${escHtml(t(message))}</p>
+      ${aciklama ? `<p style="margin:12px 0 0;"><strong>${t("Açıklama:")}</strong><br>${escHtml(aciklama).replace(/\n/g, "<br>")}</p>` : ""}
     </div>
-  `);
+  `, 200, language);
 }

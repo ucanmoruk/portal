@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cosmoPool } from "@/lib/db";
 import PrintToolbar from "./PrintToolbar";
 import TeklifPrintDocument, { type TeklifHeader, type TeklifSatir } from "./TeklifPrintDocument";
+import { quoteLanguage } from "@/lib/quoteLocale";
 
 export const metadata = { title: "Teklif Çıktısı" };
 
@@ -15,7 +16,7 @@ export default async function TeklifPrintPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ print?: string; pdfMode?: string; hideQuoteNumber?: string }>;
+  searchParams?: Promise<{ print?: string; pdfMode?: string; hideQuoteNumber?: string; lang?: string }>;
 }) {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
@@ -24,6 +25,8 @@ export default async function TeklifPrintPage({
   const sp = searchParams ? await searchParams : {};
   const autoPrint = sp.print === "1";
   const pdfMode = sp.pdfMode === "1";
+  const language = quoteLanguage(sp.lang);
+  const hideNumberQuery = sp.hideQuoteNumber === "1" ? "&hideQuoteNumber=1" : "";
 
   await ensureTeklifPackageSchema();
   const pool = await cosmoPool;
@@ -61,6 +64,8 @@ export default async function TeklifPrintPage({
     .query(`
       SELECT
         k.HizmetAdi,
+        ISNULL(s.AdEn, '') AS HizmetAdiEn,
+        ISNULL(s.MethodEn, '') AS MetotEn,
         ISNULL(k.Adet, 1) AS Adet,
         k.Fiyat, k.ParaBirimi, k.Iskonto,
         ISNULL(k.Metot, '') AS Metot,
@@ -80,15 +85,23 @@ export default async function TeklifPrintPage({
   return (
     <TeklifPrintDocument
       header={h}
+      language={language}
       hideQuoteNumber={sp.hideQuoteNumber === "1"}
       satirlar={satirlar}
       sirketAdi={sirketAdi}
       sirketEmail={sirketEmail}
       toolbar={!pdfMode ? (
+        <>
+        <nav className="toolbar" aria-label="Teklif dili">
+          <span>Teklif dili:</span>
+          <a href={`?lang=tr${hideNumberQuery}`} aria-current={language === "tr" ? "page" : undefined}>Türkçe</a>
+          <a href={`?lang=en${hideNumberQuery}`} aria-current={language === "en" ? "page" : undefined}>English</a>
+        </nav>
         <PrintToolbar
-          pdfUrl={`/api/teklif-print/${encodeURIComponent(id)}/pdf?download=1`}
+          pdfUrl={`/api/teklif-print/${encodeURIComponent(id)}/pdf?download=1&lang=${language}${hideNumberQuery}`}
           autoPrint={autoPrint}
         />
+        </>
       ) : undefined}
     />
   );

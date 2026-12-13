@@ -2,6 +2,7 @@ import { packageDisplayRows } from "@/lib/teklifPackage";
 import { JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { ttInterphases } from "@/app/fonts/reportFonts";
+import { quoteText, quoteNumber, quotePercent, quotePaymentTerms, quoteAcceptanceTerms, localizeQuoteRows, type QuoteLanguage } from "@/lib/quoteLocale";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TeklifPrintDocument — TAŞINABİLİR teklif çıktısı (PDF/A4) bileşeni.
@@ -45,6 +46,8 @@ export interface TeklifHeader {
 }
 
 export interface TeklifSatir {
+  HizmetAdiEn?: string | null;
+  MetotEn?: string | null;
   PaketGrup?: string | null;
   PaketAdi?: string | null;
   HizmetAdi: string;
@@ -55,12 +58,6 @@ export interface TeklifSatir {
   Metot: string;
   Akreditasyon: string;
   Notlar?: string | null;
-}
-
-function fmt(n: unknown) {
-  const num = Number.parseFloat(String(n ?? ""));
-  if (isNaN(num)) return "0,00";
-  return num.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function numOrNull(n: unknown): number | null {
@@ -103,7 +100,8 @@ export default function TeklifPrintDocument({
   sirketAdi = "UNIQUE ANALYSE",
   sirketEmail = "info@uniqueanalyse.com",
   toolbar,
-  documentTitle = "FİYAT TEKLİFİ",
+  documentTitle,
+  language = "tr",
   tlEquivalentNote,
   hideQuoteNumber = false,
 }: {
@@ -113,9 +111,12 @@ export default function TeklifPrintDocument({
   sirketEmail?: string;
   toolbar?: ReactNode;
   documentTitle?: string;
+  language?: QuoteLanguage;
   tlEquivalentNote?: string | null;
   hideQuoteNumber?: boolean;
 }) {
+  const t = (text: string) => quoteText(language, text);
+  const fmt = (value: unknown) => quoteNumber(value, language);
   const noLabel = h.DisTeklifKodu ? disLabel(h.DisTeklifKodu, h.RevNo) : teklifLabel(h.TeklifNo, h.RevNo);
   const offerNotes = cleanOfferNotes(h.Notlar);
 
@@ -363,7 +364,7 @@ export default function TeklifPrintDocument({
         }
       `}</style>
 
-      <div className={`quote-print-root ${ttInterphases.variable} ${jetBrainsMono.variable}`}>
+      <div lang={language} className={`quote-print-root ${ttInterphases.variable} ${jetBrainsMono.variable}`}>
         {toolbar}
 
         <div className="page quote-print-page">
@@ -372,14 +373,14 @@ export default function TeklifPrintDocument({
             <div className="logo-wrap">
               <img src="/unique-logo.png" alt={sirketAdi} className="logo-img" />
             </div>
-            <div className="title">{documentTitle}</div>
+            <div className="title">{documentTitle || t("FİYAT TEKLİFİ")}</div>
           </div>
 
           {/* ───── Meta info ───── */}
           <div className="meta">
             <div>
               {!hideQuoteNumber && <div className="meta-row">
-                <span className="meta-label" style={{ width: "70%" }}>Referans No:</span>
+                <span className="meta-label" style={{ width: "70%" }}>{t("Referans No:")}</span>
                 <span className="meta-value" style={{ marginLeft: "-40px" }}>{noLabel}</span>
               </div>}
             </div>
@@ -392,7 +393,7 @@ export default function TeklifPrintDocument({
           </div>
 
           {/* ───── Müşteri ───── */}
-          <div className="section-label">Sayın,</div>
+          <div className="section-label">{t("Sayın,")}</div>
           <div className="musteri-box">
             {h.MusteriAd && <div className="firma" style={{ fontWeight: "800" }}>{h.MusteriAd}</div>}
             {h.MusteriAdres && <div style={{ width: "40%", color: "#6e6e73" }}>{h.MusteriAdres}</div>}
@@ -400,21 +401,21 @@ export default function TeklifPrintDocument({
             {h.MusteriEmail && <div>{h.MusteriEmail}</div>}
           </div>
           <br />
-          <div>Hizmet teklifimiz aşağıdaki gibidir.</div>
+          <div>{t("Hizmet teklifimiz aşağıdaki gibidir.")}</div>
 
           {/* ───── Hizmet tablosu ───── */}
           <table className="services">
             <thead>
               <tr>
                 <th className="center" style={{ width: 36 }}>No</th>
-                <th>Açıklama</th>
-                <th className="center" style={{ width: 60 }}>Adet</th>
-                <th className="right" style={{ width: 120 }}>Birim Fiyat</th>
-                <th className="right" style={{ width: 130 }}>Toplam Fiyat</th>
+                <th>{t("Açıklama")}</th>
+                <th className="center" style={{ width: 60 }}>{t("Adet")}</th>
+                <th className="right" style={{ width: 120 }}>{t("Birim Fiyat")}</th>
+                <th className="right" style={{ width: 130 }}>{t("Toplam Fiyat")}</th>
               </tr>
             </thead>
             <tbody>
-              {packageDisplayRows(satirlar).map((s, i) => {
+              {packageDisplayRows(localizeQuoteRows(satirlar, language), language).map((s, i) => {
                 const adet = Number.parseInt(String(s.Adet ?? ""), 10) || 1;
                 const fiyat = numOrNull(s.Fiyat);
                 const iskonto = Number.parseFloat(String(s.Iskonto ?? "")) || 0;
@@ -424,11 +425,11 @@ export default function TeklifPrintDocument({
                 return (
                   <tr key={i}>
                     <td className="center no">{i + 1}.</td>
-                    <td><div style={s.UygulananParametreler ? { fontWeight: 700 } : undefined}>{adi}</div>{s.UygulananParametreler && <div className="service-note" style={{ fontStyle: "normal" }}><strong>Uygulanan parametreler:</strong>{s.UygulananParametreler.map((parameter, index) => <div key={index}>• {parameter}</div>)}</div>}{s.Notlar?.trim() && <div className="service-note">{s.Notlar.trim()}</div>}</td>
+                    <td><div style={s.UygulananParametreler ? { fontWeight: 700 } : undefined}>{adi}</div>{s.UygulananParametreler && <div className="service-note" style={{ fontStyle: "normal" }}><strong>{t("Uygulanan parametreler:")}</strong>{s.UygulananParametreler.map((parameter, index) => <div key={index}>• {parameter}</div>)}</div>}{s.Notlar?.trim() && <div className="service-note">{s.Notlar.trim()}</div>}</td>
                     <td className="center">{adet}</td>
                     <td className="right">
                       {fiyat != null
-                        ? <>{fmt(fiyat)} {fmtPb(s.ParaBirimi || pb)}{iskonto > 0 ? ` (-%${iskonto})` : ""}</>
+                        ? <>{fmt(fiyat)} {fmtPb(s.ParaBirimi || pb)}{iskonto > 0 ? ` (-${quotePercent(iskonto, language)})` : ""}</>
                         : "—"}
                     </td>
                     <td className="right">
@@ -440,7 +441,7 @@ export default function TeklifPrintDocument({
               {satirlar.length === 0 && (
                 <tr>
                   <td colSpan={5} style={{ textAlign: "center", color: "#6e6e73", padding: "20px" }}>
-                    Henüz hizmet satırı eklenmedi.
+                    {t("Henüz hizmet satırı eklenmedi.")}
                   </td>
                 </tr>
               )}
@@ -450,26 +451,26 @@ export default function TeklifPrintDocument({
           {/* ───── Toplamlar ───── */}
           <div className="totals">
             <div className="totals-row" style={{ paddingTop: "12px" }}>
-              <span className="totals-label">Ara Toplam:</span>
+              <span className="totals-label">{t("Ara Toplam:")}</span>
               <span className="totals-value">{fmt(araToplam)} {fmtPb(pb)}</span>
             </div>
             {genelIsk > 0 && (
               <div className="totals-row">
-                <span className="totals-label">İskonto (%{genelIsk}):</span>
+                <span className="totals-label">{t("İskonto")} ({quotePercent(genelIsk, language)}):</span>
                 <span className="totals-value">{fmt(iskontoTutar)} {fmtPb(pb)}</span>
               </div>
             )}
             <div className="totals-row">
-              <span className="totals-label">KDV (%{kdvOran}):</span>
+              <span className="totals-label">{t("KDV")} ({quotePercent(kdvOran, language)}):</span>
               <span className="totals-value">{fmt(kdvTutar)} {fmtPb(pb)}</span>
             </div>
             <div className="totals-row grand" style={{ paddingBottom: "12px" }}>
-              <span className="totals-label">Genel Toplam:</span>
+              <span className="totals-label">{t("Genel Toplam:")}</span>
               <span className="totals-value">{fmt(genelToplam)} {fmtPb(pb)}</span>
             </div>
             {tlEquivalentNote && (
               <div className="totals-row" style={{ borderTop: "1px solid #d6dee8", marginTop: 4, paddingTop: 7, fontSize: "10px", color: "#4b5563" }}>
-                <span className="totals-label">TL Karşılığı:</span>
+                <span className="totals-label">{t("TL Karşılığı:")}</span>
                 <span className="totals-value">{tlEquivalentNote}</span>
               </div>
             )}
@@ -477,13 +478,13 @@ export default function TeklifPrintDocument({
 
           {/* ───── Notlar ───── */}
           <div className="notlar">
-            <div className="notlar-title">Notlar:</div>
-            <p>Teklifimizin geçerlilik süresi 30 gündür.</p>
-            <p>&ldquo;*&rdquo; işaretli analizler TÜRKAK tarafından TS EN ISO/IEC 17025&apos;e göre akreditasyon kapsamımızda yer almaktadır.</p>
-            <p>Numune gönderimi kargo ile yapıldığında, kargo ücreti göndericiye aittir.</p>
-            <p>Yapılacak analizlere ve hizmetlere ait ücretler, müşteri tarafından peşin olarak ödenir. Rapor, ödeme yapıldıktan sonra müşteriye gönderilir. Ödemenin yapılmaması halinde, {sirketAdi} ödeme yapılıncaya kadar analiz hizmetlerine başlamama veya analiz raporunu müşteriye iletmeme hakkına sahiptir.</p>
-            <p>İkinci dilde rapor ve/veya eksik bilgi sebebi ile revize rapor ücreti 10,00 $ + KDV şeklindedir.</p>
-            <p>İşbu teklifi onaylayarak {sirketAdi} tarafından verilecek olan hizmetlerin, bu formun bütün sayfalarında yer alan şartlara uygun olarak gerçekleştirilmesini ve bu hizmetler karşılığında uygulanacak fiyat ve ödeme koşullarını gayri kabili rücu olarak kabul ettiğimizi beyan ve taahhüt ederiz.</p>
+            <div className="notlar-title">{t("Notlar:")}</div>
+            <p>{t("Teklifimizin geçerlilik süresi 30 gündür.")}</p>
+            <p>{t("“*” işaretli analizler TÜRKAK tarafından TS EN ISO/IEC 17025'e göre akreditasyon kapsamımızda yer almaktadır.")}</p>
+            <p>{t("Numune gönderimi kargo ile yapıldığında, kargo ücreti göndericiye aittir.")}</p>
+            <p>{quotePaymentTerms(sirketAdi, language)}</p>
+            <p>{t("İkinci dilde rapor ve/veya eksik bilgi sebebi ile revize rapor ücreti 10,00 $ + KDV şeklindedir.")}</p>
+            <p>{quoteAcceptanceTerms(sirketAdi, language)}</p>
             {offerNotes && <p style={{ marginTop: "3mm", fontWeight: 600 }}>{offerNotes}</p>}
           </div>
           <br />
@@ -493,16 +494,16 @@ export default function TeklifPrintDocument({
           <div className="approval-block">
             <div className="approval-content">
               <div className="approval-dash" style={{ textAlign: "right" }}>_______________</div>
-              <div className="approval-label" style={{ textAlign: "right" }}>ONAYLAYAN</div>
-              <div className="approval-sub" style={{ textAlign: "right" }}>Kaşe / İmza</div>
+              <div className="approval-label" style={{ textAlign: "right" }}>{t("ONAYLAYAN")}</div>
+              <div className="approval-sub" style={{ textAlign: "right" }}>{t("Kaşe / İmza")}</div>
             </div>
           </div>
 
           {/* ───── Hazırlayan + corner logo ───── */}
           <div className="bottom">
             <div className="prep">
-              <div className="prep-title">Teklifi Hazırlayan</div>
-              <div className="e-imza">✓ E-İmzalıdır</div>
+              <div className="prep-title">{t("Teklifi Hazırlayan")}</div>
+              <div className="e-imza">{t("✓ E-İmzalıdır")}</div>
               <div className="prep-name">{h.TeklifVeren || "—"}</div>
             </div>
             <div className="prep" style={{ marginLeft: "auto", textAlign: "right", marginBottom: "4px" }}>
@@ -513,8 +514,8 @@ export default function TeklifPrintDocument({
           {/* ───── Footer ───── */}
           <div className="footer" style={{ marginTop: "20px" }}>
             <span> {sirketEmail}</span>
-            <span>F.01.PR.03 – Yayın Tarihi: 27.09.2023</span>
-            <span className="page-number">Sayfa: 1 / 1</span>
+            <span>F.01.PR.03 – {t("Yayın Tarihi:")} 27.09.2023</span>
+            <span className="page-number">{t("Sayfa:")} 1 / 1</span>
           </div>
         </div>
       </div>
