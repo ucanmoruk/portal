@@ -92,10 +92,10 @@ export default async function TeklifPrintPage({
       sirketEmail={sirketEmail}
       toolbar={!pdfMode ? (
         <>
-        <nav className="toolbar" aria-label="Teklif dili">
+        <nav className="toolbar" aria-label="Teklif dili" style={{ color: "#fff" }}>
           <span>Teklif dili:</span>
-          <a href={`?lang=tr${hideNumberQuery}`} aria-current={language === "tr" ? "page" : undefined}>Türkçe</a>
-          <a href={`?lang=en${hideNumberQuery}`} aria-current={language === "en" ? "page" : undefined}>English</a>
+          <a href={`?lang=tr${hideNumberQuery}`} style={{ color: "#fff", fontWeight: language === "tr" ? 700 : 400 }} aria-current={language === "tr" ? "page" : undefined}>Türkçe</a>
+          <a href={`?lang=en${hideNumberQuery}`} style={{ color: "#fff", fontWeight: language === "en" ? 700 : 400 }} aria-current={language === "en" ? "page" : undefined}>English</a>
         </nav>
         <PrintToolbar
           pdfUrl={`/api/teklif-print/${encodeURIComponent(id)}/pdf?download=1&lang=${language}${hideNumberQuery}`}
