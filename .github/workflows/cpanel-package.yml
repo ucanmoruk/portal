@@ -1,0 +1,68 @@
+name: Build manual cPanel package
+
+on:
+  push:
+    branches: [codex/cpanel-package]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+      - name: Verify quotation and messaging fixes
+        run: |
+          node scripts/test-quote-language.cjs
+          node scripts/test-teklif-package-api.cjs
+          node scripts/test-kys-message-files.cjs
+          node scripts/test-kys-message-view.cjs
+          node scripts/check-kys-task-workflow.cjs
+      - name: Build Linux standalone application
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+      - name: Assemble cPanel package
+        run: |
+          set -euo pipefail
+          mkdir -p package
+          cp -r .next/standalone/. package/
+          mkdir -p package/node_modules/@sparticuz/chromium/bin
+          cp -r node_modules/@sparticuz/chromium/bin/. package/node_modules/@sparticuz/chromium/bin/
+          mkdir -p package/.next/static package/public package/tmp package/scripts
+          cp -r .next/static/. package/.next/static/
+          cp -r public/. package/public/
+          cp scripts/run-kys-telegram.mjs scripts/run-kys-telegram.sh package/scripts/
+          node -e 'require("fs").writeFileSync("package/.next/static/deployment.json", JSON.stringify({commit:process.env.GITHUB_SHA}))'
+          date -u +"%Y-%m-%dT%H:%M:%SZ build:${GITHUB_SHA}" > package/tmp/restart.txt
+          test -f package/server.js
+          test -f package/app/fonts/TT_Interphases_Pro_Bold.otf
+          if find package -type f -name '.env*' | grep -q .; then
+            echo 'Unexpected environment file in deployment bundle.'
+            exit 1
+          fi
+          tar -czf deploy.tar.gz -C package .
+          sha256sum deploy.tar.gz > deploy.tar.gz.sha256
+          tar -tzf deploy.tar.gz | grep -E '^./node_modules/@sparticuz/chromium/bin/(chromium|fonts|swiftshader|al2023)\.tar\.br$|^./node_modules/@sparticuz/chromium/bin/chromium\.br$'
+          printf '%s\n' 'Upload deploy.tar.gz into /home/uniqueanalyse/lab.uniqueanalyse.com/_incoming/ using cPanel File Manager. Do not extract it there: the existing extraction job installs and restarts the app automatically.' > INSTALL.txt
+      - name: Save downloadable manual deployment package
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpanel-deploy-package
+          path: |
+            deploy.tar.gz
+            deploy.tar.gz.sha256
+            INSTALL.txt
+          retention-days: 7
+          compression-level: 0
