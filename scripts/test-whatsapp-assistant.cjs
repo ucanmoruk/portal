@@ -102,6 +102,8 @@ async function extensionRouting() {
   assert.equal((await post({ ...suggestion(), history: [{ ...history[0], text: 'a'.repeat(1601) }] })).status, 400);
   assert.equal((await post({ ...suggestion(), history: Array.from({ length: 41 }, (_, i) => ({ ...history[0], id: `X${i}` })) })).status, 400);
   assert.equal(rules.relevantCatalog('merhaba bilgi almak istiyorum', [{ ID: 1, Ad: 'Bilgi Analizi' }], []).services.length, 0);
+  // Warm but corporate: at most two polite emoji, none in complaints/apologies.
+  assert(rules.WHATSAPP_SYSTEM.includes('en fazla 2 emoji') && rules.WHATSAPP_SYSTEM.includes('özür içeren yanıtlarda emoji kullanma'));
   assert.deepEqual(rules.relevantCatalog('ağır metal', [{ ID: 2, Ad: 'Ağır Metal Analizi' }], [{ ID: 3, Ad: 'Stabilite Paketi' }]).services.map(s => s.ad), ['Ağır Metal Analizi']);
   assert.deepEqual(core.unanswered([{ id: 'a', direction: 'incoming' }, { id: 'b', direction: 'outgoing' }, { id: 'c', direction: 'incoming' }, { id: 'd', direction: 'incoming' }]), ['c', 'd']);
   assert.deepEqual(core.unanswered([{ id: 'a', direction: 'outgoing' }]), []);

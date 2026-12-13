@@ -16,7 +16,7 @@
     .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.list{position:relative;max-height:220px;overflow:auto;border:1px solid #e2e7eb;border-radius:9px;margin-top:10px}.message{display:flex;gap:9px;padding:10px;border-bottom:1px solid #edf0f2;margin:0}.message:last-child{border:0}.message.picked{background:#e8f4ef;box-shadow:inset 3px 0 #174b43}.message input{margin-top:5px;flex-shrink:0}.message span{min-width:0;overflow-wrap:anywhere}.message small{display:block;color:#648078}.message p{margin:2px 0;white-space:pre-wrap;font-size:12px}a{color:#185e52}.divider{border-top:1px solid #e0e7e9;margin-top:22px;padding-top:4px}
   </style><div class="shell"><button class="launch" id="toggle" aria-expanded="false">Unique Asistan</button>
   <section class="panel" id="panel" hidden aria-label="WhatsApp yanıt asistanı">
-    <div class="head"><div><span class="eyebrow">UNIQUE ANALYSE · v0.2.3</span><br><strong>Yanıt sizin kontrolünüzde</strong><small id="contact">Bir sohbet açın</small></div><div class="tools"><button id="dock" title="Yana sabitle / sohbetin üzerinde aç">⇆</button><button id="close" aria-label="Asistanı kapat">×</button></div></div>
+    <div class="head"><div><span class="eyebrow">UNIQUE ANALYSE · v0.2.4</span><br><strong>Yanıt sizin kontrolünüzde</strong><small id="contact">Bir sohbet açın</small></div><div class="tools"><button id="dock" title="Yana sabitle / sohbetin üzerinde aç">⇆</button><button id="close" aria-label="Asistanı kapat">×</button></div></div>
     <div class="body"><button id="connect">Portal bağlantısını kontrol et</button><p class="muted">Yalnız açık sohbette yüklenmiş metinler okunur. Yeni mesajlar sunucuya otomatik gönderilmez.</p>
     <div id="notice" class="notice" role="status" aria-live="polite">Mesaj seçin veya yerel karşılama şablonuyla başlayın.</div><a id="record" target="_blank" rel="noopener noreferrer" hidden>Kaydedilen talebi aç →</a>
     <h2>1. Yazışmaları seçin <small id="count">(0)</small></h2><div class="row"><button id="latest">Son geleni seç</button><button id="last">Son mesajı seç</button><button id="clear">Seçimi temizle</button><button id="rescan">Yeniden tara</button></div><div id="messages" class="list"></div>
@@ -238,7 +238,12 @@
     composer.focus();
     const selection = window.getSelection(), range = document.createRange(); range.selectNodeContents(composer); range.collapse(false); selection.removeAllRanges(); selection.addRange(range);
     // Native editor insertion preserves WhatsApp's own input handling. Never click Send or press Enter.
-    if (!document.execCommand("insertText", false, draft) || !composer.innerText.trim()) throw new Error("Aktarım doğrulanamadı. Kopyala düğmesiyle metni yapıştırın.");
+    // WhatsApp's editor applies the text asynchronously and may report false or
+    // re-render the field, so verify by polling the (re-queried) composer instead.
+    document.execCommand("insertText", false, draft);
+    const typed = () => (chat.main.querySelector('footer [contenteditable="true"][role="textbox"]')?.innerText || "").trim();
+    for (let i = 0; i < 20 && !typed(); i++) await new Promise(resolve => setTimeout(resolve, 50));
+    if (!typed()) throw new Error("Aktarım doğrulanamadı. Kopyala düğmesiyle metni yapıştırın.");
     notify("Yanıt WhatsApp yazma alanına aktarıldı. Son kontrolü yapıp WhatsApp’ın Gönder düğmesini kullanın.");
   }, "draft-status");
   $("save").onclick = () => run(async () => {

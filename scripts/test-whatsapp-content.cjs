@@ -41,8 +41,14 @@ const wait=async predicate=>{for(let n=0;n<35;n++){if(predicate())return;await n
   $('intent').dispatchEvent(new window.Event('input'));assert($('draft').value.length>0);
   const sent=requests.at(-1);assert.equal(sent.action,'suggest');assert.equal(JSON.stringify(sent.payload.messages.map(m=>m.id)),'["NEW"]');
   assert.equal(JSON.stringify(sent.payload.history.map(m=>m.id)),'["OTHER","OUT"]');assert.equal($('count').textContent,'(1)');assert($('notice').textContent.includes('ürün adedi'));
+  // WhatsApp's editor applies inserted text asynchronously and execCommand may report false: no false warning.
+  const footer=document.createElement('footer');footer.innerHTML='<div contenteditable="true" role="textbox"></div>';document.getElementById('main').append(footer);
+  const box=footer.firstChild;box.focus=()=>{};if(!('innerText' in box))Object.defineProperty(window.HTMLElement.prototype,'innerText',{get(){return this.textContent;},configurable:true});
+  window.getSelection=()=>({removeAllRanges(){},addRange(){}});document.createRange=()=>({selectNodeContents(){},collapse(){}});
+  document.execCommand=(command,ui,text)=>{setTimeout(()=>{box.textContent=text;},120);return false;};
+  $('insert').click();await wait(()=>$('draft-status').textContent.includes('aktarıldı'));assert.equal(box.textContent,$('draft').value.trim());footer.remove();
   $('draft').value='';$('copy').click();await wait(()=>$('draft-status').classList.contains('error'));assert($('draft-status').textContent.includes('Önce bir yanıt'));
   // Extension reloaded while WhatsApp stayed open: chrome.runtime is gone in this orphaned script.
   context.chrome.runtime=undefined;$('connect').click();await wait(()=>$('notice').textContent.includes('yenileyin'));assert($('notice').classList.contains('error'));
-  console.log('PASS WhatsApp UI: modern message selection, automatic phone retrieval/owned drawer close, manual phone preservation, chat-switch reset, no automatic server transmission and unanswered-message reply with history context, no consent checkbox, auto-selected message highlighted, errors beside the button, docked layout and a refresh hint after an extension reload.');
+  console.log('PASS WhatsApp UI: modern message selection, automatic phone retrieval/owned drawer close, manual phone preservation, chat-switch reset, no automatic server transmission and unanswered-message reply with history context, no consent checkbox, auto-selected message highlighted, errors beside the button, docked layout, a refresh hint after an extension reload and asynchronous composer insertion.');
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>{for(const o of observers)o.disconnect();for(const t of timers)clearTimeout(t);});
