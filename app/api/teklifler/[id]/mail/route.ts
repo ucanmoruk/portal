@@ -1,3 +1,4 @@
+import { quoteVatRate } from "@/lib/quoteLocale";
 import { packageDisplayRows } from "@/lib/teklifPackage";
 import { ensureTeklifPackageSchema } from "@/lib/teklifPackageSchema";
 export const runtime = "nodejs";
@@ -123,7 +124,7 @@ export async function POST(
     const no = h.DisTeklifKodu ? disLabel(h.DisTeklifKodu, h.RevNo) : teklifLabel(h.TeklifNo, h.RevNo);
 
     // Hesaplamalar
-    const kdvOran = Number.parseInt(String(h.KdvOran ?? ""), 10) || 20;
+    const kdvOran = quoteVatRate(h.KdvOran);
     const genelIsk = Number.parseFloat(String(h.GenelIskonto ?? "")) || 0;
     let araToplam  = 0;
     for (const s of satirlar) {
@@ -308,7 +309,7 @@ async function buildPreviewHtml(id: string, mesaj: string, language: QuoteLangua
     `);
 
   const satirlar = localizeQuoteRows(sRes.recordset as TeklifMailSatir[], language);
-  const kdvOran = Number.parseInt(String(h.KdvOran ?? ""), 10) || 20;
+  const kdvOran = quoteVatRate(h.KdvOran);
   const genelIsk = Number.parseFloat(String(h.GenelIskonto ?? "")) || 0;
   let araToplam = 0;
   for (const s of satirlar) {

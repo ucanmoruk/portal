@@ -1,3 +1,4 @@
+import { quoteVatRate } from "@/lib/quoteLocale";
 import { ensureTeklifPackageSchema, packageInput } from "@/lib/teklifPackageSchema";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -297,7 +298,7 @@ export async function POST(request: Request) {
       .input("TeklifKonusu", teklifKonusu  || "Fiyat teklifimiz")
       .input("KisaAciklama", kisaAciklama  || "Fiyat teklifimiz")
       .input("TeklifVeren",  teklifVeren   || null)
-      .input("KdvOran",      parseInt(kdvOran) || 20)
+      .input("KdvOran",      quoteVatRate(kdvOran))
       .input("GenelIskonto", parseFloat(genelIskonto) || 0)
       .input("KID",          userId ? parseInt(userId) : null)
       .input("OlusturanAd",  userName || null)

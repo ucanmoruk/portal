@@ -91,17 +91,17 @@ export default async function TeklifPrintPage({
       sirketAdi={sirketAdi}
       sirketEmail={sirketEmail}
       toolbar={!pdfMode ? (
-        <>
-        <nav className="toolbar" aria-label="Teklif dili" style={{ color: "#fff" }}>
-          <span>Teklif dili:</span>
-          <a href={`?lang=tr${hideNumberQuery}`} style={{ color: "#fff", fontWeight: language === "tr" ? 700 : 400 }} aria-current={language === "tr" ? "page" : undefined}>Türkçe</a>
-          <a href={`?lang=en${hideNumberQuery}`} style={{ color: "#fff", fontWeight: language === "en" ? 700 : 400 }} aria-current={language === "en" ? "page" : undefined}>English</a>
-        </nav>
+        <div className="toolbar" style={{ padding: 0, flexWrap: "wrap" }}>
         <PrintToolbar
           pdfUrl={`/api/teklif-print/${encodeURIComponent(id)}/pdf?download=1&lang=${language}${hideNumberQuery}`}
           autoPrint={autoPrint}
         />
-        </>
+        <nav aria-label="Teklif dili" style={{ color: "#fff", display: "flex", alignItems: "center", gap: 12, padding: "12px 24px" }}>
+          <span>Teklif dili:</span>
+          <a className="btn-print" title="Türkçe" href={`?lang=tr${hideNumberQuery}`} style={{ textDecoration: "none", fontWeight: language === "tr" ? 700 : 400 }} aria-current={language === "tr" ? "page" : undefined}>TR</a>
+          <a className="btn-print" title="English" href={`?lang=en${hideNumberQuery}`} style={{ textDecoration: "none", fontWeight: language === "en" ? 700 : 400 }} aria-current={language === "en" ? "page" : undefined}>EN</a>
+        </nav>
+        </div>
       ) : undefined}
     />
   );

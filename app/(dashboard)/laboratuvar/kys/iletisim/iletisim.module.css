@@ -270,6 +270,8 @@
   gap: 7px;
   padding: 0 14px 14px;
 }
+.reply input { min-width: 0; }
+.reply button { flex-shrink: 0; }
 .reply input,
 .form input,
 .form select,
@@ -299,6 +301,26 @@
   color: var(--color-surface);
 }
 .reply .archiveButton { background: var(--color-surface-3); color: var(--color-text-secondary); }
+.threadActions { display: flex; justify-content: flex-end; padding: 0 14px 10px; }
+.threadActions button, .filePicker > label {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  background: var(--color-surface-2); color: var(--color-text-primary); cursor: pointer;
+  font: inherit; font-size: .78rem;
+}
+.threadActions button:hover { color: var(--color-accent); border-color: var(--color-accent); }
+.filePicker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 14px 14px; }
+.filePicker > label { flex-direction: row; }
+.filePicker input[type="file"] { display: none; }
+.filePicker > small { color: var(--color-text-secondary); font-size: .72rem; }
+.filePicker ul { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; padding: 0; list-style: none; }
+.filePicker li { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 8px; background: var(--color-surface-2); border-radius: 6px; font-size: .75rem; }
+.filePicker li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filePicker li button { flex-shrink: 0; border: 0; background: transparent; cursor: pointer; font-size: 18px; color: inherit; }
+.messageFiles { display: grid; gap: 6px; list-style: none; padding: 6px 0; }
+.messageFiles a { display: flex; align-items: center; gap: 6px; color: inherit; text-decoration: underline; overflow-wrap: anywhere; }
+.messageFiles a span { min-width: 0; }
+.messageFiles small { white-space: nowrap; }
 .taskSummary {
   display: grid;
   grid-template-columns: 10px minmax(0, 1fr) 120px 95px 18px;

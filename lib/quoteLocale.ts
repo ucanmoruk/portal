@@ -1,5 +1,11 @@
 export type QuoteLanguage = "tr" | "en";
 
+export function quoteVatRate(value: unknown): number {
+  if (value == null || String(value).trim() === "") return 20;
+  const rate = Number(value);
+  return Number.isFinite(rate) && rate >= 0 && rate <= 100 ? rate : 20;
+}
+
 export function quoteLanguage(value: unknown): QuoteLanguage {
   return String(value || "").toLowerCase() === "en" ? "en" : "tr";
 }

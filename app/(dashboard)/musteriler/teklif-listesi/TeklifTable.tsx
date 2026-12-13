@@ -894,7 +894,6 @@ export default function TeklifTable({ userName = "", editor }: { userName?: stri
                               <button className={styles.editBtn}   onClick={() => openEdit(t)}         title="Düzenle">✏️</button>
                               <button className={styles.editBtn}   onClick={() => openMail(t)}          title="Mail gönder">✉️</button>
                               <button className={styles.editBtn}   onClick={() => window.open(`/teklif-print/${t.ID}`, "_blank")} title="Teklif önizleme / PDF indir">🖨️</button>
-                              <button className={styles.editBtn} onClick={() => window.open(`/teklif-print/${t.ID}?lang=en`, "_blank", "noopener,noreferrer")} title="İngilizce teklif / English quotation">EN</button>
                               <button className={styles.editBtn}   onClick={() => sendToPortal(t)} disabled={portalSendingId === t.ID} title="Müşteri portalına gönder">{portalSendingId === t.ID ? "⏳" : "📤"}</button>
                               <button className={styles.deleteBtn} onClick={() => setDeleteTarget(t)}   title="Sil">🗑</button>
                             </div>
@@ -948,9 +947,10 @@ export default function TeklifTable({ userName = "", editor }: { userName?: stri
                   className={styles.editBtn}
                   onClick={copyCurrentEdit}
                   title="Bu tekliften yeni teklif oluştur"
-                  style={{ marginLeft: "auto", marginRight: 10 }}
+                  aria-label="Teklifi kopyala"
+                  style={{ marginLeft: "auto", marginRight: 10, flexShrink: 0, width: 32, height: 32, padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
                 >
-                  ⧉ Kopyala
+                  <span aria-hidden="true">⧉</span>
                 </button>
               )}
               <button className={styles.modalClose} onClick={() => { if (!saving) { setModalOpen(false); editor?.onClose(); } }}>✕</button>

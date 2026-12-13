@@ -1,3 +1,4 @@
+import { quoteVatRate } from "@/lib/quoteLocale";
 import { packageDisplayRows } from "@/lib/teklifPackage";
 import { ensureTeklifPackageSchema } from "@/lib/teklifPackageSchema";
 export const runtime = "nodejs";
@@ -178,7 +179,7 @@ export async function GET(
     const no = h.DisTeklifKodu ? disLabel(h.DisTeklifKodu, h.RevNo) : teklifLabel(h.TeklifNo, h.RevNo);
 
     // Hesaplamalar
-    const kdvOran    = parseInt(h.KdvOran)     || 20;
+    const kdvOran    = quoteVatRate(h.KdvOran);
     const genelIsk   = parseFloat(h.GenelIskonto) || 0;
     let araToplam = 0;
     for (const s of satirlar) {

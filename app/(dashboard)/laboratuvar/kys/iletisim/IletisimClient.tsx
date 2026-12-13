@@ -16,6 +16,7 @@ import {
   List,
   ListTodo,
   MessageSquare,
+  Paperclip,
   Pencil,
   Plus,
   Printer,
@@ -32,6 +33,7 @@ import styles from "./iletisim.module.css";
 type Person = { ID: number | string; Ad: string };
 type Read = { kullaniciId: string; okunduAt: string };
 type Item = {
+  ekler?: Array<{ id: string; name: string; size: number }>;
   id: number;
   tur: string;
   baslik: string;
@@ -73,6 +75,18 @@ function CheckpointFields({ dates, start, end, onChange }: { dates: string[]; st
     <button type="button" disabled={dates.length >= 50} onClick={() => onChange([...dates, ""])}>+ Ara kontrol ekle</button>
   </fieldset>;
 }
+function MessageFilePicker({ files, onChange, disabled = false }: { files: File[]; onChange: (files: File[]) => void; disabled?: boolean }) {
+  return <div className={styles.filePicker}>
+    <label><Paperclip size={15} /> Dosya ekle
+      <input type="file" multiple disabled={disabled} accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip" onChange={event => {
+        onChange([...files, ...Array.from(event.target.files || [])]); event.target.value = "";
+      }} />
+    </label>
+    <small>En fazla 5 dosya · Dosya başına 5 MB · Toplam 10 MB</small>
+    {files.length > 0 && <ul aria-label="Eklenecek dosyalar">{files.map((file, index) => <li key={index}><span>{file.name}</span><button type="button" disabled={disabled} aria-label={`${file.name} ekini kaldır`} onClick={() => onChange(files.filter((_, i) => i !== index))}>×</button></li>)}</ul>}
+  </div>;
+}
+const sectionTabs: Record<string, string> = { duyuru: "Duyuru", mesaj: "Mesaj", gorev: "Görev", "lab-akisi": "Lab Akışı", istatistikler: "İstatistikler" };
 export default function IletisimClient({
   currentUserId,
 }: {
@@ -80,7 +94,10 @@ export default function IletisimClient({
 }) {
   const searchParams = useSearchParams();
   const handledTaskLink = useRef("");
-  const [tab, setTab] = useState("Duyuru");
+  const handledSectionLink = useRef("");
+  const [tab, setTab] = useState(() => sectionTabs[searchParams.get("sekme") || "duyuru"] || "Duyuru");
+  const [composeFiles, setComposeFiles] = useState<File[]>([]);
+  const [replyFiles, setReplyFiles] = useState<Record<number, File[]>>({});
   const [data, setData] = useState<{
     duyurular: Item[];
     mesajlar: Thread[];
@@ -151,8 +168,10 @@ export default function IletisimClient({
     return () => clearInterval(timer);
   }, [tab, load]);
   useEffect(() => {
+    const section = searchParams.get("sekme") || "duyuru";
+    const sectionChanged = handledSectionLink.current !== section;
+    if (sectionChanged) { handledSectionLink.current = section; setTab(sectionTabs[section] || "Duyuru"); }
     if (searchParams.get("sekme") === "mesaj") {
-      setTab("Mesaj");
       const threadId = Number(searchParams.get("konusmaId"));
       if (loading || !Number.isSafeInteger(threadId) || threadId <= 0 || handledTaskLink.current === `mesaj-${threadId}`) return;
       const thread = [...data.mesajlar, ...data.arsivMesajlar].find(thread => thread.id === threadId);
@@ -170,8 +189,7 @@ export default function IletisimClient({
     const taskId = Number(searchParams.get("gorevId"));
     const isCalendarLink = searchParams.get("sekme") === "gorev";
     if (isCalendarLink) {
-      setTab("Görev");
-      if (searchParams.get("gorunum") === "takvim") {
+      if (sectionChanged && searchParams.get("gorunum") === "takvim") {
         setTaskView("takvim");
         if (window.matchMedia("(max-width: 760px)").matches) setCalendarView("gun");
       }
@@ -202,28 +220,32 @@ export default function IletisimClient({
   );
   const createBusy = useRef(false);
   const [creating, setCreating] = useState(false);
+  async function postMessage(body: Record<string, unknown>, files: File[]) {
+    if (!files.length) return fetch("/api/kys/iletisim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = new FormData(); data.set("data", JSON.stringify(body));
+    for (const file of files) data.append("files", file, file.name);
+    return fetch("/api/kys/iletisim", { method: "POST", body: data });
+  }
   async function create() {
     if (createBusy.current) return;
     createBusy.current = true; setCreating(true);
     try {
     setError("");
     const aliciAdlar = form.aliciIds.map((id) => peopleById.get(id) || id);
-    const r = await fetch("/api/kys/iletisim", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const r = await postMessage({
         ...form,
         aliciId: form.aliciIds[0] || "",
         aliciAd: aliciAdlar[0] || "",
         aliciAdlar,
-      }),
-    });
+      }, form.tur === "Mesaj" ? composeFiles : []);
     const j = await r.json();
     if (!r.ok) {
       setError(j.error || "Kayıt oluşturulamadı.");
       return;
     }
     setCompose(false);
+    setComposeFiles([]);
+    if (form.tur === "Mesaj") { switchTab("Mesaj"); setMessageView("gelen"); setExpanded(current => new Set([...current, Number(j.id)])); }
     setForm({
       tur: tab,
       baslik: "",
@@ -237,7 +259,7 @@ export default function IletisimClient({
       araKontrolTarihleri: [] as string[],
     kategori: "Rutin",
     });
-    await load();
+    await load(true);
     } catch (error) { setError(error instanceof Error ? error.message : "Görev oluşturulamadı."); }
     finally { createBusy.current = false; setCreating(false); }
   }
@@ -249,7 +271,7 @@ export default function IletisimClient({
     try {
       const r = await fetch("/api/kys/iletisim", {method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       const json=await r.json();if(!r.ok)throw new Error(json.error||"İşlem tamamlanamadı.");
-      await load();
+      await load(true);
     } catch(e){setError(e instanceof Error?e.message:"İşlem tamamlanamadı.");}
     finally{setTaskBusy(false);}
   }
@@ -305,12 +327,12 @@ export default function IletisimClient({
   }
   async function answer(id: number) {
     const value = reply[id]?.trim();
-    if (!value || sendingMessage) return;
+    if ((!value && !replyFiles[id]?.length) || sendingMessage) return;
     setSendingMessage(true);setError("");
     try {
-      const r = await fetch("/api/kys/iletisim", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({islem:"yanit",konusmaId:id,icerik:value})});
+      const r = await postMessage({islem:"yanit",konusmaId:id,icerik:value || ""}, replyFiles[id] || []);
       const json=await r.json();if(!r.ok)throw new Error(json.error||"Yanıt gönderilemedi.");
-      setReply(current=>({...current,[id]:""}));await load(true);
+      setReply(current=>({...current,[id]:""}));setReplyFiles(current=>({...current,[id]:[]}));await load(true);
     }catch(e){setError(e instanceof Error?e.message:"Yanıt gönderilemedi.");}
     finally{setSendingMessage(false);}
   }
@@ -327,6 +349,10 @@ export default function IletisimClient({
     setTab(next);
     setPage(1);
     setSearch("");
+    const query = new URLSearchParams(searchParams.toString());
+    query.set("sekme", Object.entries(sectionTabs).find(([, label]) => label === next)?.[0] || "duyuru");
+    for (const key of ["gorevId", "konusmaId", "gorunum"]) query.delete(key);
+    window.history.replaceState(null, "", `?${query.toString()}`);
   }
   const announcements = useMemo(
     () =>
@@ -460,6 +486,7 @@ export default function IletisimClient({
         {tab !== "Lab Akışı" && <button
           className={styles.newButton}
           onClick={() => {
+            setComposeFiles([]);
             setForm({
               tur: tab === "İstatistikler" ? "Görev" : tab,
               baslik: "",
@@ -722,6 +749,7 @@ export default function IletisimClient({
                       size={18}
                     />
                   </button>
+                  {messageView !== "arsiv" && <div className={styles.threadActions}><button type="button" disabled={taskBusy} onClick={() => void action({ islem: "mesaj-tamamla", konusmaId: thread.id })}><CheckCircle2 size={15} />Tamamlandı</button></div>}
                   {open && (
                     <>
                       <div className={styles.messages}>
@@ -736,6 +764,7 @@ export default function IletisimClient({
                           >
                             <strong>{msg.olusturanAd}</strong>
                             <p>{msg.icerik}</p>
+                            {msg.ekler && msg.ekler.length > 0 && <ul className={styles.messageFiles}>{msg.ekler.map(file => <li key={file.id}><a href={`/api/kys/iletisim/dosyalar/${encodeURIComponent(file.id)}`}><Paperclip size={14} /><span>{file.name}</span><small>{Math.max(1, Math.round(file.size / 1024))} KB</small></a></li>)}</ul>}
                             <small>
                               {fmt(msg.createdAt)}
                               {msg.okundu && msg.olusturanId === currentUserId
@@ -761,11 +790,12 @@ export default function IletisimClient({
                             if (e.key === "Enter") void answer(thread.id);
                           }}
                         />
-                        <button disabled={sendingMessage || !reply[thread.id]?.trim()} aria-label="Yanıt gönder" onClick={() => void answer(thread.id)}>
+                        <button disabled={sendingMessage || (!reply[thread.id]?.trim() && !replyFiles[thread.id]?.length)} aria-label="Yanıt gönder" onClick={() => void answer(thread.id)}>
                           <Send size={15} />
                         </button>
                         <button className={styles.archiveButton} onClick={() => void action({ islem: messageView === "arsiv" ? "mesaj-arsivden-cikar" : "mesaj-arsivle", konusmaId: thread.id })} title={messageView === "arsiv" ? "Konuşmayı arşivden çıkar" : "Konuşmayı arşivle"} aria-label={messageView === "arsiv" ? "Konuşmayı arşivden çıkar" : "Konuşmayı arşivle"}>{messageView === "arsiv" ? <ArchiveRestore size={15} /> : <Archive size={15} />}</button>
                       </div>
+                      <MessageFilePicker files={replyFiles[thread.id] || []} disabled={sendingMessage} onChange={files => setReplyFiles(current => ({ ...current, [thread.id]: files }))} />
                     </>
                   )}
                 </article>
@@ -1098,6 +1128,7 @@ export default function IletisimClient({
                   }
                 />
               </label>
+              {form.tur === "Mesaj" && <div className={styles.full}><MessageFilePicker files={composeFiles} onChange={setComposeFiles} disabled={creating} /></div>}
             </div>
             <footer>
               <button onClick={() => setCompose(false)}>Vazgeç</button>

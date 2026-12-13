@@ -32,6 +32,11 @@ const Document = load('app/teklif-print/[id]/TeklifPrintDocument.tsx', {
 }).default;
 const render = language => renderToStaticMarkup(React.createElement(Document, { header, satirlar: rows, language }));
 const tr = render('tr'), en = render('en');
+assert.equal(locale.quoteVatRate(0), 0);
+assert.equal(locale.quoteVatRate('0'), 0);
+assert.equal(locale.quoteVatRate(undefined), 20);
+const zeroVat = renderToStaticMarkup(React.createElement(Document, { header: { ...header, KdvOran: 0 }, satirlar: rows, language: 'en' }));
+assert.ok(zeroVat.includes('VAT (0%)') && zeroVat.includes('2,214.00'));
 assert.ok(tr.includes('FİYAT TEKLİFİ') && tr.includes('Mikrobiyolojik analiz') && tr.includes('2.656,80'));
 for (const text of ['PRICE QUOTATION', 'Microbiological analysis', 'Preservative efficacy test', 'ISO TEST', 'Grand Total:', '2,656.80', 'This quotation is valid for 30 days.', 'USD 10.00 plus VAT', 'APPROVED BY', 'Issue Date:', 'Page: 1 / 1']) assert.ok(en.includes(text), text);
 for (const text of ['FİYAT TEKLİFİ', 'Ara Toplam:', 'Mikrobiyolojik analiz', 'KDV', 'Kaşe / İmza']) assert.ok(!en.includes(text), text);
@@ -71,6 +76,11 @@ const mocks = {
   assert.equal(result.status, 200);
   assert.ok(sent.subject.startsWith('Our Quotation'));
   assert.ok(sent.html.includes('PRICE QUOTATION') && sent.html.includes('2,656.80'));
+  header.KdvOran = 0;
+  const zeroPreview = await route.GET(new Request('https://portal.example.test/api/teklifler/123/mail?lang=en'), context);
+  const zeroHtml = await zeroPreview.text();
+  assert.ok(zeroHtml.includes('VAT (0%)') && zeroHtml.includes('2,214.00'));
+  header.KdvOran = 20;
   const onay = load('app/api/teklifler/[id]/onay/route.ts', mocks);
   const approval = await onay.GET({ nextUrl: new URL('https://portal.example.test/api/teklifler/123/onay?token=fixture-token&lang=en') }, context);
   const approvalHtml = await approval.text();
@@ -112,6 +122,29 @@ const mocks = {
       await p.destroy();
     }
     fs.writeFileSync(path.join(dir, 'mail-en.html'), html);
+  }
+  if (process.argv.includes('--controls')) {
+    const Toolbar = load('app/teklif-print/[id]/PrintToolbar.tsx').default;
+    const Page = load('app/teklif-print/[id]/page.tsx', { ...mocks,
+      'next/navigation': { redirect: () => { throw Error('Unexpected login redirect'); } },
+      './PrintToolbar': { __esModule: true, default: Toolbar },
+      './TeklifPrintDocument': { __esModule: true, default: Document },
+    }).default;
+    const tree = await Page({ params: Promise.resolve({ id: '123' }), searchParams: Promise.resolve({ lang: 'en' }) });
+    let markup = renderToStaticMarkup(tree);
+    markup = markup.replace(/src="\/([^"#]+)"/g, (_, file) => `src="data:image/png;base64,${fs.readFileSync(path.join('public', file)).toString('base64')}"`);
+    const { chromium } = require('C:/Users/dazzl/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+    const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+      await page.setContent(`<html><head><meta charset="utf-8"></head><body>${markup}</body></html>`);
+      const bar = await page.locator('.quote-print-root > .toolbar').boundingBox();
+      assert.equal(bar.y, 0); assert.ok(bar.height <= 80, 'Language and PDF controls must share one toolbar without an extra blank row');
+      assert.equal(await page.locator('nav[aria-label="Teklif dili"] a').count(), 2);
+      assert.equal(await page.locator('a[aria-current="page"]').textContent(), 'EN');
+      fs.mkdirSync('output/quote-language', { recursive: true });
+      await page.screenshot({ path: 'output/quote-language/preview-controls.png', fullPage: true });
+    } finally { await browser.close(); }
   }
   console.log('PASS: TR/EN templates, English catalogue fields, package parameters, unchanged totals/data, PDF layout, mail preview/send language, approval link and invalid link language.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

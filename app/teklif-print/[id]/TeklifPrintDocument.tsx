@@ -1,3 +1,4 @@
+import { quoteVatRate } from "@/lib/quoteLocale";
 import { packageDisplayRows } from "@/lib/teklifPackage";
 import { JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
@@ -121,7 +122,7 @@ export default function TeklifPrintDocument({
   const offerNotes = cleanOfferNotes(h.Notlar);
 
   // ── Hesaplamalar ──
-  const kdvOran = Number.parseInt(String(h.KdvOran ?? ""), 10) || 20;
+  const kdvOran = quoteVatRate(h.KdvOran);
   const genelIsk = Number.parseFloat(String(h.GenelIskonto ?? "")) || 0;
   let araToplam = 0;
   for (const s of satirlar) {

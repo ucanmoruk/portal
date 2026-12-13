@@ -47,7 +47,7 @@ function request(){
   }};
 }
 const pool={request,async transaction(){return {request,async begin(){},async commit(){},async rollback(){}};}};
-const store = compile('lib/kysIletisimStore.ts', { '@/lib/kysTaskPlanning': compile('lib/kysTaskPlanning.ts'), '@/lib/kysMessageReply': compile('lib/kysMessageReply.ts'), '@/lib/db': { cosmoPool: Promise.resolve(pool) }, '@/lib/mysqlCompat': {hasMysqlConfig:()=>true} });
+const store = compile('lib/kysIletisimStore.ts', { '@/lib/kysMessageFiles': { ensureMessageFileSchema: async()=>{}, messageFileMetadata: async()=>[], saveMessageFiles: async()=>{} }, '@/lib/kysTaskPlanning': compile('lib/kysTaskPlanning.ts'), '@/lib/kysMessageReply': compile('lib/kysMessageReply.ts'), '@/lib/db': { cosmoPool: Promise.resolve(pool) }, '@/lib/mysqlCompat': {hasMysqlConfig:()=>true} });
 const marker = `__task_check_${Date.now()}`;
 const owner = { userId: `${marker}_owner`, userName: 'Görev kontrolü' };
 const assignee = { userId: `${marker}_assignee`, userName: 'Alıcı kontrolü' };

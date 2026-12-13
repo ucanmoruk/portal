@@ -1,12 +1,12 @@
 require("./register-local-ts.cjs");
 const assert = require("node:assert/strict");
-let lines = [], total = 0;
+let lines = [], total = 0, vatRate;
 const pool = { request() {
   const params = {};
   return { input(key, value) { params[key] = value; return this; }, async query(sql) {
     if (/INSERT INTO TeklifKalem/.test(sql)) lines.push({ ...params, ID: lines.length + 1 });
     if (/DELETE FROM TeklifKalem/.test(sql)) lines = [];
-    if (/INSERT INTO TeklifBaslik|UPDATE TeklifBaslik SET/.test(sql)) total = params.Toplam;
+    if (/INSERT INTO TeklifBaslik|UPDATE TeklifBaslik SET/.test(sql)) { total = params.Toplam; vatRate = params.KdvOran; }
     if (/INSERT INTO TeklifBaslik/.test(sql)) {
       assert.match(sql, /GenelIskonto, TeklifDurum, Durum/);
       assert.match(sql, /@GenelIskonto, N'Taslak', 'Aktif'/);
@@ -26,7 +26,7 @@ require.cache[require.resolve("../lib/teklifLog.ts")] = { exports: { writeIntern
 require.cache[require.resolve("../lib/settings.ts")] = { exports: { getAllSettings: async () => ({}) } };
 const { POST } = require("../app/api/teklifler/route.ts");
 const { GET, PUT } = require("../app/api/teklifler/[id]/route.ts");
-const payload = { musteriId: 10, satirlar: [
+const payload = { musteriId: 10, kdvOran: '0', satirlar: [
   { hizmetId: 1, hizmetAdi: "Analiz A", adet: 2, fiyat: 100, iskonto: 10, paketGrup: "pack-1", paketAdi: "Paket Başlık" },
   { hizmetId: 2, hizmetAdi: "Analiz B", adet: 2, fiyat: 200, paketGrup: "pack-1", paketAdi: "Paket Başlık" },
   { hizmetId: 3, hizmetAdi: "Ayrı analiz", adet: 1, fiyat: 50 },
@@ -35,6 +35,7 @@ const request = (method, body) => new Request("http://test/api/teklifler", { met
 const context = () => ({ params: Promise.resolve({ id: "501" }) });
 (async () => {
   assert.equal((await POST(request("POST", payload))).status, 201);
+  assert.equal(vatRate, 0, 'Creating a quotation must preserve zero VAT');
   assert.equal(lines.length, 3);
   assert.equal(total, 630);
   const data = await (await GET(new Request("http://test"), context())).json();
@@ -44,6 +45,7 @@ const context = () => ({ params: Promise.resolve({ id: "501" }) });
   assert.deepEqual(data.satirlar.map(row => row.HizmetID), [1, 2, 3]);
   const updated = { ...payload, satirlar: payload.satirlar.map(row => ({ ...row, paketAdi: row.paketGrup ? "Yeni başlık" : null })) };
   assert.equal((await PUT(request("PUT", updated), context())).status, 200);
+  assert.equal(vatRate, 0, 'Updating a quotation must preserve zero VAT');
   assert.equal(lines.length, 3);
   assert.equal(lines[0].PaketAdi, "Yeni başlık");
   assert.equal(total, 630);
