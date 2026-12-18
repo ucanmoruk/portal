@@ -124,7 +124,7 @@ export default function SpektrotekTalepler() {
     setModalOpen(true);
   }
   function openEdit(r: SktRequest) {
-    setEditingId(r.id.toString());
+    setEditingId(r.dbId ? `db-${r.dbId}` : r.id.toString());
     setForm(r);
     setModalOpen(true);
   }
@@ -145,7 +145,7 @@ export default function SpektrotekTalepler() {
 
   async function handleStatusChange(id: string, newStatus: string) {
     await updateRequest(id, { status: newStatus });
-    setRequests(prev => prev.map(r => r.id.toString() === id ? { ...r, status: newStatus } : r));
+    setRequests(prev => prev.map(r => (r.dbId ? `db-${r.dbId}` : r.id.toString()) === id ? { ...r, status: newStatus } : r));
   }
 
   async function handleViewQuote(e: React.MouseEvent, reqId: string) {
@@ -158,7 +158,7 @@ export default function SpektrotekTalepler() {
   async function handleCreateQuote(e: React.MouseEvent, req: SktRequest) {
     e.stopPropagation();
     if (!confirm(`#${req.id} nolu talep için teklif oluşturulsun mu?`)) return;
-    const res = await createQuoteFromRequest(req.id.toString());
+    const res = await createQuoteFromRequest(req.dbId ? `db-${req.dbId}` : req.id.toString());
     if (res.success && res.quoteId) {
       alert('Teklif oluşturuldu.');
       router.push(`/laboratuvar/spektrotek/teklifler/${res.quoteId}`);
@@ -252,9 +252,9 @@ export default function SpektrotekTalepler() {
                 <tr><td colSpan={10} style={{ textAlign: 'center', padding: 32, color: 'var(--color-text-tertiary)' }}>Kayıt bulunamadı.</td></tr>
               ) : requests.map(r => (
                 <tr
-                  key={r.id}
+                  key={r.dbId || r.id}
                   style={{ cursor: 'pointer' }}
-                  onClick={() => router.push(`/laboratuvar/spektrotek/talepler/${r.id}`)}
+                  onClick={() => router.push(`/laboratuvar/spektrotek/talepler/${r.dbId ? `db-${r.dbId}` : r.id}`)}
                 >
                   <td>
                     <div className={styles.priorityDot} style={{ background: priorityColor(r.priority) }} title={r.priority} />
@@ -275,7 +275,7 @@ export default function SpektrotekTalepler() {
                   <td onClick={e => e.stopPropagation()}>
                     <select
                       value={(r.status || '').trim()}
-                      onChange={e => handleStatusChange(r.id.toString(), e.target.value)}
+                      onChange={e => handleStatusChange(r.dbId ? `db-${r.dbId}` : r.id.toString(), e.target.value)}
                       style={{
                         padding: '3px 8px', borderRadius: 12, border: 'none',
                         fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer',
@@ -294,7 +294,7 @@ export default function SpektrotekTalepler() {
                       {r.customerId && (
                         r.status === 'Teklif İletildi' ? (
                           <button className={`${styles.btn} ${styles.btnSm}`} style={{ color: 'var(--color-accent)', borderColor: 'var(--color-accent)' }}
-                            onClick={e => handleViewQuote(e, r.id.toString())} title="Teklifi Görüntüle">
+                            onClick={e => handleViewQuote(e, r.dbId ? `db-${r.dbId}` : r.id.toString())} title="Teklifi Görüntüle">
                             <Eye size={13} />
                           </button>
                         ) : (

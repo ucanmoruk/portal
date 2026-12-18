@@ -39,9 +39,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       return Response.json({ ok: true, id: orderId });
     }
     if (body.kind === 'quote') {
-      const requestRow = workspace.requests.find(r => String(r.TalepNo) === String(body.requestId));
+      const requestRow = workspace.requests.find(r => `db-${r.ID}` === String(body.requestId));
       if (!requestRow) throw new Error('Bu müşteriye ait bir talep seçin.');
-      const result = await createQuoteFromRequest(requestRow.TalepNo);
+      const result = await createQuoteFromRequest(`db-${requestRow.ID}`);
       if (!result.success) throw new Error('Teklif oluşturulamadı.');
       return Response.json({ ok: true, quoteId: result.quoteId });
     }

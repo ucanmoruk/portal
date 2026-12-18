@@ -137,7 +137,7 @@ export async function getRequest(id: string): Promise<SktRequest | null> {
   try {
     const pool = await poolPromise;
     const result = await pool.request()
-      .input('id', id)
+      .input('id', id.startsWith('db-') ? id.slice(3) : id)
       .query(`
         SELECT t.TalepNo as id, t.ID as dbId, t.Onem as priority, t.Tarih as dateCreated,
                t.Tur as contactType, t.FirmaID as customerId, c.Ad as customerName,
@@ -149,7 +149,7 @@ export async function getRequest(id: string): Promise<SktRequest | null> {
         FROM STalepListe t WITH (NOLOCK)
         LEFT JOIN RootTedarikci c WITH (NOLOCK) ON t.FirmaID = c.ID
         LEFT JOIN RootKullanici u WITH (NOLOCK) ON t.AtananID = u.ID
-        WHERE t.TalepNo = @id
+        WHERE ${id.startsWith('db-') ? 't.ID' : 't.TalepNo'} = @id
       `);
     const r = result.recordset[0];
     if (!r) return null;
@@ -228,7 +228,7 @@ export async function updateRequest(id: string, data: Partial<SktRequest>) {
     const userId = session?.user?.userId ? parseInt(session.user.userId) : 1;
     const pool = await poolPromise;
 
-    const req = pool.request().input('ID', id);
+    const req = pool.request().input('ID', id.startsWith('db-') ? id.slice(3) : id);
     const updates: string[] = [];
     if (data.priority)    { req.input('Onem', data.priority); updates.push('Onem=@Onem'); }
     if (data.dateCreated) { req.input('Tarih', data.dateCreated); updates.push('Tarih=@Tarih'); }
@@ -242,11 +242,11 @@ export async function updateRequest(id: string, data: Partial<SktRequest>) {
     if (data.status)      { req.input('Durum', data.status); updates.push('Durum=@Durum'); }
 
     if (updates.length > 0) {
-      await req.query(`UPDATE STalepListe SET ${updates.join(',')} WHERE TalepNo=@ID`);
+      await req.query(`UPDATE STalepListe SET ${updates.join(',')} WHERE ${id.startsWith('db-') ? 'ID' : 'TalepNo'}=@ID`);
 
       if (data.status) {
         await pool.request()
-          .input('TalepID', id)
+          .input('TalepID', id.startsWith('db-') ? id.slice(3) : id)
           .input('YetkiliID', userId)
           .input('Tarih', new Date())
           .input('Notlar', `Durum güncellendi: ${data.status}`)

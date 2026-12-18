@@ -10,9 +10,13 @@ Yeni `SktCrmLink` tablosu cosmo havuzunda kaynak kimliğini müşteriye bağlar 
 
 Canlı mevcut veride ilk çalışmada 22 firma eklendi; 432 kaynak bağlantısı kuruldu. Yeniden çalıştırma: 0 eklenen, 0 yeni bağlantı, 0 çakışma. Root 408 ve Ozeco 188 firma sayıları korundu; Spektrotek 503 → 525. Kontrol edilen güncel KYS kayıtları 18 Aralık 2026'ya kadar uzanır. Eski STalepListe kaynağının son tarihi 21 Nisan 2026'dır; bu veri SRM'nin güncel tarayıcı oturumu olarak sunulmamalıdır.
 
-## Açık kalan doğrulama
+## Güncel SRM aktarımı
 
-Açık `srm.spektrotek.com` tarayıcı oturumuna erişim aracı bu çalışmada kullanılamadı. Bu yüzden SRM'deki güncel firma/taleplerin tam aktarımı doğrulanmadı. Dış kaynaktan yeni import, kalıcı kaynak kimliğiyle upsert etmelidir; yalnız unvan/e-posta benzerliğiyle talep birleştirilmemelidir.
+Tarayıcı aracı kullanılamadı; ancak mevcut sunucu yapılandırmasıyla doğrudan eski MSSQL kaynağına salt okunur bağlantı kuruldu. Kaynakta 18 Aralık 2026'ya kadar 780 talep ve Spektrotek kapsamıyla/ilgili taleplerle seçilen 545 firma bulundu. `scripts/sync-srm-customers.cjs` kaynak kimliği + içerik özetiyle aktarır; kaynak veritabanına yazmaz. İlk önizleme `--apply` olmadan; uygulama `--apply` ile yapılır. Gizli değerler veya müşteri metinleri loglanmaz.
+
+Bu aktarımda 39 yeni firma ve 89 yeni talep eklendi; 1 firma ve 5 talep güncellendi. 1191 kaynak kaydı aynı kaldı. Cosmo'daki `SktSrmImport` kaynak kimliği, hedef kimlik ve SHA-256 içerik özeti tutar; aynı kaynak yeniden gelince portalda sonradan yapılan değişikliklere dokunmaz. Genel listedeki Root/Ozeco firmalarına yazılmaz. Portal Spektrotek firma toplamı 564'tür. 780 talebin tümü müşteri kaydına bağlandı.
+
+Eski kaynakta üç talep numarası ikişer kez kullanılmıştır. Talep numarası yerine kalıcı DB kimliğiyle upsert yapılır; bu kayıtlar otomatik birleştirilmez. Detay ve teklif bağlantılarında `db-{ID}` biçimi kullanılarak aynı numaralı talepler ayrıştırılır; eski numara bağlantıları desteklenir.
 
 ## Kontroller
 
