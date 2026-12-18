@@ -1,7 +1,6 @@
 'use server';
 
 import poolPromise from '@/lib/db';
-import mssql from 'mssql';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
@@ -295,7 +294,7 @@ export async function updateQuoteStatus(id: string, newStatus: string) {
 export async function saveQuote(quoteId: string, data: Partial<SktQuote>, items: SktQuoteItem[]) {
   try {
     const pool = await poolPromise;
-    const transaction = new mssql.Transaction(pool);
+    const transaction = await pool.transaction();
     await transaction.begin();
     try {
       await transaction.request()
@@ -343,7 +342,7 @@ export async function saveQuote(quoteId: string, data: Partial<SktQuote>, items:
 export async function createRevision(currentQuoteId: string) {
   try {
     const pool = await poolPromise;
-    const transaction = new mssql.Transaction(pool);
+    const transaction = await pool.transaction();
     await transaction.begin();
     try {
       const qResult = await transaction.request().input('id', currentQuoteId)
