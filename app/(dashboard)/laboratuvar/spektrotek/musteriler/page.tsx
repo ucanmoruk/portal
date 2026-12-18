@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect, useCallback } from 'react';
 import { Search, Plus, Edit, Trash2, Download, Filter } from 'lucide-react';
 import {
@@ -18,6 +19,9 @@ export default function SpektrotekMusteriler() {
   const [page, setPage] = useState(1);
   const limit = 15;
 
+  const [message, setMessage] = useState('');
+  const [syncing, setSyncing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Partial<SktCustomer>>({ type: 'Tedarikçi', status: 'Active' });
@@ -31,6 +35,7 @@ export default function SpektrotekMusteriler() {
     await Promise.resolve();
     setLoading(true);
     const res = await getCustomers({ page, limit, search: debouncedSearch, status: showPassive ? 'Passive' : 'Active' });
+    if (res.error) setMessage(res.error);
     setCustomers(res.customers);
     setTotal(res.totalCount);
     setLoading(false);
@@ -47,8 +52,11 @@ export default function SpektrotekMusteriler() {
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    if (editingId) await updateCustomer(editingId, form);
-    else await addCustomer(form);
+    if (saving) return;
+    setSaving(true);
+    const result = editingId ? await updateCustomer(editingId, form) : await addCustomer(form);
+    setSaving(false);
+    if (!result.success) { setMessage('Firma kaydedilemedi; bilgileri ve yetkinizi kontrol edin.'); return; }
     setModalOpen(false);
     load();
   }
@@ -62,6 +70,17 @@ export default function SpektrotekMusteriler() {
     load();
   }
 
+  async function syncCompanies() {
+    setSyncing(true); setMessage('');
+    try {
+      const res = await fetch('/api/spektrotek/customers/sync', { method: 'POST' });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error);
+      setMessage(`${result.added} firma eklendi, ${result.linked} kayıt ilişkilendirildi.${result.conflicts.length ? ` ${result.conflicts.length} eşleşme inceleme bekliyor.` : ''}`);
+      await load();
+    } catch { setMessage('Firma eşleştirmesi tamamlanamadı. Tekrar deneyin.'); }
+    finally { setSyncing(false); }
+  }
   async function exportCsv() {
     const { customers: all } = await getCustomers({ page: 1, limit: 10000, search: debouncedSearch, status: showPassive ? 'Passive' : 'Active' });
     const headers = ['Tür','Firma Adı','Yetkili','Telefon','Email','Adres','Web','Vergi Dairesi','Vergi No','Notlar','Durum'];
@@ -86,9 +105,11 @@ export default function SpektrotekMusteriler() {
           </button>
           <button className={styles.btn} onClick={exportCsv}><Download size={15} /> Excel</button>
           <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={openCreate}><Plus size={15} /> Yeni</button>
+          <button className={styles.btn} disabled={syncing} onClick={syncCompanies}>{syncing ? 'Eşleştiriliyor…' : 'Talep firmalarını getir'}</button>
         </div>
       </div>
 
+      {message && <p role="status">{message}</p>}
       <div className={styles.card}>
         <div className={styles.toolbar}>
           <div className={styles.searchBox}>
@@ -120,7 +141,7 @@ export default function SpektrotekMusteriler() {
                   <td>
                     <span className={styles.badge} style={{ background: 'var(--color-surface-2)', color: 'var(--color-text-secondary)' }}>{c.type}</span>
                   </td>
-                  <td style={{ fontWeight: 600, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.name}>{c.name}</td>
+                  <td style={{ fontWeight: 600, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.name}><Link href={`/laboratuvar/spektrotek/musteriler/${c.id}`} style={{ color: 'var(--color-accent)' }}>{c.name}</Link></td>
                   <td style={{ maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.8rem' }} title={c.address}>{c.address}</td>
                   <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{c.phone}</td>
                   <td style={{ fontSize: '0.8rem', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.email}>{c.email}</td>
@@ -201,7 +222,7 @@ export default function SpektrotekMusteriler() {
               </div>
               <div className={styles.formActions}>
                 <button type="button" className={styles.btn} onClick={() => setModalOpen(false)}>İptal</button>
-                <button type="submit" className={`${styles.btn} ${styles.btnPrimary}`}>{editingId ? 'Güncelle' : 'Kaydet'}</button>
+                <button type="submit" disabled={saving} className={`${styles.btn} ${styles.btnPrimary}`}>{editingId ? 'Güncelle' : 'Kaydet'}</button>
               </div>
             </form>
           </div>

@@ -23,6 +23,8 @@ export async function GET(request: NextRequest) {
     const whereClauses: string[] = ["Durum = 'Aktif'"]; // Sadece Aktif olanlar
     const kimin = sp.get("kimin")?.trim() || "";
 
+    if (!kimin) whereClauses.push("ISNULL(Kimin, '') NOT IN ('Spektrotek','Semih')");
+
     if (kimin) {
       whereClauses.push(`Kimin = @kimin`);
     }

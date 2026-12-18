@@ -1,0 +1,28 @@
+require('./register-local-ts.cjs');
+const assert=require('node:assert/strict'),path=require('node:path');
+const mock=(file,exports)=>{const id=require.resolve(path.resolve(file));require.cache[id]={id,filename:id,loaded:true,exports}};
+let user=null,created=0;
+mock('lib/portalYetki.ts',{getPortalUser:async()=>user});
+mock('lib/spektrotek/customerWorkspace.ts',{readCustomerWorkspace:async id=>{if(id!==7)throw Error('not found');return {customer:{name:'Firma A'},requests:[{TalepNo:10}],orders:[]}},saveService:async()=>{created++}});
+mock('lib/spektrotek/requestActions.ts',{createRequest:async data=>{assert.equal(data.customerId,'7');created++;return {success:true,id:11}}});
+mock('lib/spektrotek/quoteActions.ts',{createQuoteFromRequest:async()=>{created++;return {success:true,quoteId:3}}});
+mock('lib/kysStore.ts',{createKysRequest:async()=>{created++;return 1}});
+mock('lib/db.ts',{cosmoPool:Promise.resolve({})});
+const route=require('../app/api/spektrotek/customers/[id]/route.ts');
+const ctx=id=>({params:Promise.resolve({id:String(id)})});
+const req=(body,origin='https://portal.test')=>new Request('https://portal.test/api/spektrotek/customers/7',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+(async()=>{
+ assert.equal((await route.GET(req({}),ctx(7))).status,403);
+ user={can:()=>true,firmalar:['Unique']};assert.equal((await route.GET(req({}),ctx(7))).status,403);
+ user={can:()=>true,firmalar:['Spektrotek'],userId:'2',userName:'Test'};
+ assert.equal((await route.POST(req({kind:'request',subject:'Talep'},'https://other.test'),ctx(7))).status,403);
+ assert.equal((await route.GET(req({}),ctx('1 OR 1=1'))).status,400);
+ assert.equal((await route.POST(req({kind:'quote',requestId:999}),ctx(7))).status,400);
+ assert.equal(created,0);
+ assert.equal((await route.POST(req({kind:'request',subject:'Talep'}),ctx(7))).status,200);
+ assert.equal((await route.POST(req({kind:'request',subject:'Talep'}),ctx(8))).status,400);
+ user.can=key=>key==='spektrotek.musteriler';
+ assert.equal((await route.POST(req({kind:'service'}),ctx(7))).status,403);
+ assert.equal(created,1);
+ console.log('PASS: session, company separation, per-action permissions, origin, invalid IDs, customer-scoped quote/request writes. No live writes.');
+})().catch(e=>{console.error(e);process.exitCode=1});

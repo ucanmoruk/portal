@@ -404,7 +404,7 @@ export async function createQuoteFromRequest(requestId: string | number) {
     const salesPersonId = session.user.userId ? parseInt(session.user.userId) : 1;
 
     const pool = await poolPromise;
-    const transaction = new mssql.Transaction(pool);
+    const transaction = await pool.transaction();
     await transaction.begin();
     try {
       const currentYear = new Date().getFullYear();
@@ -416,7 +416,7 @@ export async function createQuoteFromRequest(requestId: string | number) {
       const newQuoteNo = maxNo ? maxNo + 1 : parseInt(`${currentYear}0001`);
 
       const reqResult = await transaction.request().input('val', requestId)
-        .query(`SELECT ID, FirmaID FROM STalepListe WHERE TalepNo=@val OR ID=@val`);
+        .query(`SELECT ID, FirmaID FROM STalepListe WHERE TalepNo=@val`);
       if (!reqResult.recordset.length) throw new Error('Request not found');
       const { FirmaID: firmaId, ID: requestDbId } = reqResult.recordset[0];
 
@@ -453,7 +453,7 @@ export async function getLatestQuoteIdByRequest(requestId: string): Promise<stri
     const pool = await poolPromise;
     const result = await pool.request().input('val', requestId).query(`
       SELECT TOP 1 ID FROM STeklifListe
-      WHERE TalepNo = (SELECT TOP 1 ID FROM STalepListe WHERE TalepNo=@val OR ID=@val)
+      WHERE TalepNo = (SELECT TOP 1 ID FROM STalepListe WHERE TalepNo=@val)
       ORDER BY TeklifNo DESC, Rev DESC
     `);
     return result.recordset.length ? result.recordset[0].ID.toString() : null;
