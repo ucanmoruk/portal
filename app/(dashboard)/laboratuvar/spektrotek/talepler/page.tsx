@@ -1,4 +1,6 @@
 'use client';
+import ListPagination from '../_components/ListPagination';
+import RecordDialog,{type PreviewRecord} from '../_components/RecordDialog';
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
@@ -63,6 +65,7 @@ type CustomerMutationResult = {
 export default function SpektrotekTalepler() {
   const router = useRouter();
 
+  const [preview,setPreview] = useState<PreviewRecord|null>(null);
   const [requests, setRequests]   = useState<SktRequest[]>([]);
   const [total, setTotal]         = useState(0);
   const [loading, setLoading]     = useState(true);
@@ -190,21 +193,19 @@ export default function SpektrotekTalepler() {
 
   return (
     <div className={styles.page}>
+      <RecordDialog key={preview?`${preview.kind}:${preview.id}`:'closed'} record={preview} onClose={()=>{setPreview(null);void load();}}/>
       {/* Header */}
       <div className={styles.pageHeader}>
         <div>
           <h1 className={styles.title}>Talepler</h1>
-          <p className={styles.subtitle}>Spektrotek müşteri talepleri</p>
+          <p className={styles.subtitle}>Yeni talepleri değerlendirin, sorumluları ve sürecin her adımını takip edin.</p>
         </div>
-        <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={openCreate}>
-          <Plus size={15} /> Yeni Talep
-        </button>
+
       </div>
 
       {/* Filters */}
-      <div className={styles.card}>
-        <div className={styles.toolbar}>
-          <div className={styles.searchBox}>
+      <div className={styles.toolbar}>
+        <div className={styles.toolbarLeft}><div className={styles.searchBox}>
             <Search size={15} color="var(--color-text-tertiary)" />
             <input
               className={styles.searchInput}
@@ -212,62 +213,76 @@ export default function SpektrotekTalepler() {
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
-          </div>
+          </div></div>
+        <div className={styles.toolbarRight}>
+          <span className={styles.listMeta}>{total.toLocaleString('tr-TR')} kayıt</span>
           <select className={styles.filterSelect} value={yearFilter} onChange={e => setYearFilter(e.target.value)}>
             <option value="">Tüm Yıllar</option>
             {years.map(y => <option key={y} value={y}>{y}</option>)}
           </select>
-          <select className={styles.filterSelect} value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }}>
+<select className={styles.filterSelect} value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }}>
             <option value="">Tüm Durumlar</option>
             {ALL_STATUSES.map(s => <option key={s}>{s}</option>)}
           </select>
-          <select className={styles.filterSelect} value={priorityFilter} onChange={e => { setPriorityFilter(e.target.value); setPage(1); }}>
+<select className={styles.filterSelect} value={priorityFilter} onChange={e => { setPriorityFilter(e.target.value); setPage(1); }}>
             <option value="">Tüm Öncelikler</option>
             <option>Yüksek</option>
             <option>Orta</option>
             <option>Düşük</option>
           </select>
+          <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={openCreate}>
+          <Plus size={15} /> Yeni Talep
+        </button>
         </div>
+      </div>
+
+      <div className={`${styles.card} ${styles.listCard}`}>
+
 
         <div className={styles.overflowX}>
           <table className={styles.table}>
+            <colgroup>
+              <col style={{ width: '2%' }}/>
+              <col style={{ width: '13%' }}/>
+              <col style={{ width: '23%' }}/>
+              <col style={{ width: '24%' }}/>
+              <col style={{ width: '12%' }}/>
+              <col style={{ width: '17%' }}/>
+              <col style={{ width: '9%' }}/>
+            </colgroup>
             <thead>
               <tr>
-                <th style={{ width: 16 }}></th>
-                <th style={{ width: 80 }}>No</th>
-                <th style={{ width: 90 }}>Tarih</th>
-                <th>Müşteri</th>
-                <th style={{ width: 150 }}>Kategori</th>
-                <th style={{ width: 110 }}>Distribütör</th>
+                <th></th>
+                <th>Talep / tarih</th>
+                <th>Müşteri / kategori</th>
                 <th>Konu</th>
-                <th style={{ width: 110 }}>Atanan</th>
-                <th style={{ width: 155 }}>Durum</th>
-                <th style={{ width: 88 }}>İşlem</th>
+                <th>Atanan</th>
+                <th>Durum</th>
+                <th>İşlem</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={10} style={{ textAlign: 'center', padding: 24, color: 'var(--color-text-tertiary)' }}>Yükleniyor…</td></tr>
+                <tr><td colSpan={7} style={{ textAlign: 'center', padding: 24, color: 'var(--color-text-tertiary)' }}>Yükleniyor…</td></tr>
               ) : requests.length === 0 ? (
-                <tr><td colSpan={10} style={{ textAlign: 'center', padding: 32, color: 'var(--color-text-tertiary)' }}>Kayıt bulunamadı.</td></tr>
+                <tr><td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'var(--color-text-tertiary)' }}>Kayıt bulunamadı.</td></tr>
               ) : requests.map(r => (
                 <tr
                   key={r.dbId || r.id}
                   style={{ cursor: 'pointer' }}
-                  onClick={() => router.push(`/laboratuvar/spektrotek/talepler/${r.dbId ? `db-${r.dbId}` : r.id}`)}
+                  onClick={() => setPreview({kind:'request',id:r.dbId?`db-${r.dbId}`:String(r.id)})}
                 >
                   <td>
                     <div className={styles.priorityDot} style={{ background: priorityColor(r.priority) }} title={r.priority} />
                   </td>
-                  <td style={{ fontWeight: 600, fontSize: '0.8rem' }}>#{r.id}</td>
-                  <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
-                    {r.dateCreated ? new Date(r.dateCreated).toLocaleDateString('tr-TR') : ''}
+                  <td title={`#${r.id}`}>
+                    <strong className={styles.recordNumber}>#{r.id}</strong>
+                    <span className={styles.cellSubtext}>{r.dateCreated ? new Date(r.dateCreated).toLocaleDateString('tr-TR') : '—'}</span>
                   </td>
-                  <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600 }} title={r.customerName}>
-                    {r.customerName}
+                  <td title={[r.customerName, r.category, r.distributor].filter(Boolean).join(' · ')}>
+                    <strong className={styles.clampText}>{r.customerName}</strong>
+                    <span className={styles.cellSubtext}>{[r.category, r.distributor].filter(Boolean).join(' · ')}</span>
                   </td>
-                  <td style={{ fontSize: '0.8rem' }}>{r.category}</td>
-                  <td style={{ fontSize: '0.8rem' }}>{r.distributor}</td>
                   <td style={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.85rem' }} title={r.subject}>
                     {r.subject}
                   </td>
@@ -275,6 +290,8 @@ export default function SpektrotekTalepler() {
                   <td onClick={e => e.stopPropagation()}>
                     <select
                       value={(r.status || '').trim()}
+                      title={r.status}
+                      aria-label={`Talep ${r.id} durumu`}
                       onChange={e => handleStatusChange(r.dbId ? `db-${r.dbId}` : r.id.toString(), e.target.value)}
                       style={{
                         padding: '3px 8px', borderRadius: 12, border: 'none',
@@ -288,17 +305,17 @@ export default function SpektrotekTalepler() {
                   </td>
                   <td onClick={e => e.stopPropagation()}>
                     <div style={{ display: 'flex', gap: 4 }}>
-                      <button className={`${styles.btn} ${styles.btnSm}`} onClick={() => openEdit(r)} title="Düzenle">
+                      <button title="Düzenle" aria-label="Düzenle" className={styles.iconBtn} onClick={() => openEdit(r)}>
                         <Edit size={13} />
                       </button>
                       {r.customerId && (
                         r.status === 'Teklif İletildi' ? (
-                          <button className={`${styles.btn} ${styles.btnSm}`} style={{ color: 'var(--color-accent)', borderColor: 'var(--color-accent)' }}
+                          <button className={styles.iconBtn} style={{ color: 'var(--color-accent)', borderColor: 'var(--color-accent)' }}
                             onClick={e => handleViewQuote(e, r.dbId ? `db-${r.dbId}` : r.id.toString())} title="Teklifi Görüntüle">
                             <Eye size={13} />
                           </button>
                         ) : (
-                          <button className={`${styles.btn} ${styles.btnSm}`}
+                          <button className={styles.iconBtn}
                             onClick={e => handleCreateQuote(e, r)} title="Teklif Oluştur">
                             <Banknote size={13} />
                           </button>
@@ -312,15 +329,7 @@ export default function SpektrotekTalepler() {
           </table>
         </div>
 
-        <div className={styles.pagination}>
-          <span className={styles.paginationInfo}>Toplam {total} kayıt · Sayfa {page}/{totalPages || 1}</span>
-          <div className={styles.paginationBtns}>
-            <button className={`${styles.btn} ${styles.btnSm} ${page === 1 ? styles.btnDisabled : ''}`}
-              onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Önceki</button>
-            <button className={`${styles.btn} ${styles.btnSm} ${page >= totalPages ? styles.btnDisabled : ''}`}
-              onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>Sonraki</button>
-          </div>
-        </div>
+        <ListPagination className={styles.pagination} page={page} totalPages={totalPages} total={total} onPageChange={setPage} />
       </div>
 
       {/* ── Request Modal ─────────────────────────────────────────────────── */}
@@ -329,7 +338,7 @@ export default function SpektrotekTalepler() {
           <div className={styles.modal} style={{ maxWidth: 640 }}>
             <div className={styles.modalHeader}>
               <h2 className={styles.modalTitle}>{editingId ? 'Talebi Düzenle' : 'Yeni Talep'}</h2>
-              <button className={styles.modalClose} onClick={() => setModalOpen(false)}>×</button>
+              <button aria-label="Kapat" className={styles.modalClose} onClick={() => setModalOpen(false)}>×</button>
             </div>
             <form onSubmit={handleSave} className={styles.formGrid2}>
               {/* Tarih & Öncelik */}
@@ -418,7 +427,7 @@ export default function SpektrotekTalepler() {
           <div className={styles.modal} style={{ maxWidth: 580 }}>
             <div className={styles.modalHeader}>
               <h2 className={styles.modalTitle}>Yeni Müşteri Ekle</h2>
-              <button className={styles.modalClose} onClick={() => setCustomerModalOpen(false)}>×</button>
+              <button aria-label="Kapat" className={styles.modalClose} onClick={() => setCustomerModalOpen(false)}>×</button>
             </div>
             <form onSubmit={handleAddCustomer} className={styles.formGrid2}>
               <div className={styles.formGroup}>

@@ -1,11 +1,13 @@
 'use client';
+import ListPagination from '../_components/ListPagination';
 
 import Link from 'next/link';
-import { useState, useEffect, useCallback } from 'react';
-import { Search, Plus, Edit, Trash2, Download, Filter } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Search, Plus, Edit, Trash2, Download, RefreshCw } from 'lucide-react';
 import {
   getCustomers, addCustomer, updateCustomer, deleteCustomer,
 } from '@/lib/spektrotek/customerActions';
+import type { CustomerSort } from '@/lib/spektrotek/customerActions';
 import type { SktCustomer } from '@/lib/spektrotek/types';
 import styles from '../spektrotek.module.css';
 
@@ -16,10 +18,13 @@ export default function SpektrotekMusteriler() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [showPassive, setShowPassive] = useState(false);
+  const [sort, setSort] = useState<CustomerSort>('requests_desc');
   const [page, setPage] = useState(1);
   const limit = 15;
+  const loadRequest = useRef(0);
 
   const [message, setMessage] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -32,16 +37,18 @@ export default function SpektrotekMusteriler() {
   }, [search]);
 
   const load = useCallback(async () => {
+    const requestId = ++loadRequest.current;
     await Promise.resolve();
     setLoading(true);
-    const res = await getCustomers({ page, limit, search: debouncedSearch, status: showPassive ? 'Passive' : 'Active' });
-    if (res.error) setMessage(res.error);
+    const res = await getCustomers({ page, limit, search: debouncedSearch, status: showPassive ? 'Passive' : 'Active', sort });
+    if (requestId !== loadRequest.current) return;
+    setLoadError(res.error || '');
     setCustomers(res.customers);
     setTotal(res.totalCount);
     setLoading(false);
-  }, [debouncedSearch, page, showPassive]);
+  }, [debouncedSearch, page, showPassive, sort]);
 
-  useEffect(() => { void (async () => { await load(); })(); }, [load]);
+  useEffect(() => { void load(); return () => { loadRequest.current++; }; }, [load]);
 
   function openCreate() {
     setEditingId(null);
@@ -82,9 +89,9 @@ export default function SpektrotekMusteriler() {
     finally { setSyncing(false); }
   }
   async function exportCsv() {
-    const { customers: all } = await getCustomers({ page: 1, limit: 10000, search: debouncedSearch, status: showPassive ? 'Passive' : 'Active' });
-    const headers = ['Tür','Firma Adı','Yetkili','Telefon','Email','Adres','Web','Vergi Dairesi','Vergi No','Notlar','Durum'];
-    const rows = all.map(c => [c.type, c.name, c.authorizedPerson||'', c.phone, c.email, c.address, c.web||'', c.taxOffice||'', c.taxNumber||'', (c.notes||'').replace(/\n/g,' '), c.status].map(v => `"${v}"`).join(','));
+    const { customers: all } = await getCustomers({ page: 1, limit: 10000, search: debouncedSearch, status: showPassive ? 'Passive' : 'Active', sort });
+    const headers = ['Tür','Firma Adı','Yetkili','Telefon','Email','Cari Açık (TRY)','Web','Vergi Dairesi','Vergi No','Notlar','Durum'];
+    const rows = all.map(c => [c.type, c.name, c.authorizedPerson||'', c.phone, c.email, c.openBalance == null ? '' : c.openBalance.toFixed(2), c.web||'', c.taxOffice||'', c.taxNumber||'', (c.notes||'').replace(/\n/g,' '), c.status].map(v => `"${v}"`).join(','));
     const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })), download: 'Spektrotek-Musteriler.csv' });
     document.body.appendChild(a); a.click(); a.remove();
@@ -97,38 +104,61 @@ export default function SpektrotekMusteriler() {
       <div className={styles.pageHeader}>
         <div>
           <h1 className={styles.title}>Müşteriler</h1>
-          <p className={styles.subtitle}>Spektrotek müşteri listesi</p>
+          <p className={styles.subtitle}>Müşteri ilişkileri, iletişim bilgileri ve işlem geçmişi tek bir yerde.</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button className={`${styles.btn} ${showPassive ? styles.btnPrimary : ''}`} onClick={() => { setShowPassive(!showPassive); setPage(1); }}>
-            <Filter size={15} /> {showPassive ? 'Aktifleri Göster' : 'Pasifleri Göster'}
-          </button>
-          <button className={styles.btn} onClick={exportCsv}><Download size={15} /> Excel</button>
-          <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={openCreate}><Plus size={15} /> Yeni</button>
-          <button className={styles.btn} disabled={syncing} onClick={syncCompanies}>{syncing ? 'Eşleştiriliyor…' : 'Talep firmalarını getir'}</button>
+
+      </div>
+
+      {loadError && <div role="alert" className={styles.formError}>{loadError} <button className={styles.btn} onClick={() => void load()}>Tekrar dene</button></div>}
+      {message && <p role="status" className={styles.notice}>{message}</p>}
+      <div className={styles.toolbar}>
+        <div className={styles.toolbarLeft}><div className={styles.searchBox}>
+            <Search size={15} color="var(--color-text-tertiary)" />
+            <input className={styles.searchInput} aria-label="Müşteri ara" placeholder="Firma, yetkili veya e-posta ara…" value={search} onChange={e => setSearch(e.target.value)} />
+          </div></div>
+        <div className={styles.toolbarRight}>
+          <span className={styles.listMeta}>{total.toLocaleString('tr-TR')} kayıt</span>
+          <select className={styles.filterSelect} aria-label="Müşterileri sırala" value={sort} onChange={e => { setSort(e.target.value as CustomerSort); setPage(1); }}>
+            <option value="balance_desc">Cari açık: Yüksekten düşüğe</option>
+            <option value="balance_asc">Cari açık: Düşükten yükseğe</option>
+            <option value="requests_desc">Talep sayısı: Çoktan aza</option>
+            <option value="requests_asc">Talep sayısı: Azdan çoğa</option>
+            <option value="name_asc">Firma adı: A–Z</option>
+            <option value="name_desc">Firma adı: Z–A</option>
+          </select>
+          <div className={styles.segmented} role="group" aria-label="Müşteri durumu">
+            <button className={!showPassive ? styles.segmentActive : ''} aria-pressed={!showPassive} onClick={() => { setShowPassive(false); setPage(1); }}>Aktif müşteriler</button>
+            <button className={showPassive ? styles.segmentActive : ''} aria-pressed={showPassive} onClick={() => { setShowPassive(true); setPage(1); }}>Pasif müşteriler</button>
+          </div>
+          <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={exportCsv}><Download size={15} /> Dışa aktar</button>
+          <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={openCreate}><Plus size={15} /> Yeni müşteri</button>
+          <button className={styles.btn} disabled={syncing} onClick={syncCompanies}><RefreshCw size={14}/>{syncing ? 'Eşleştiriliyor…' : 'Talep firmalarını getir'}</button>
         </div>
       </div>
 
-      {message && <p role="status">{message}</p>}
-      <div className={styles.card}>
-        <div className={styles.toolbar}>
-          <div className={styles.searchBox}>
-            <Search size={15} color="var(--color-text-tertiary)" />
-            <input className={styles.searchInput} placeholder="Firma, yetkili veya e-posta ara..." value={search} onChange={e => setSearch(e.target.value)} />
-          </div>
-        </div>
+      <div className={`${styles.card} ${styles.listCard}`}>
+
 
         <div className={styles.overflowX}>
-          <table className={styles.table}>
+          <table className={`${styles.table} ${styles.customerTable}`}>
+            <colgroup>
+              <col style={{ width: '4%' }}/>
+              <col style={{ width: '27%' }}/>
+              <col style={{ width: '22%' }}/>
+              <col style={{ width: '16%' }}/>
+              <col style={{ width: '10%' }}/>
+              <col style={{ width: '10%' }}/>
+              <col style={{ width: '11%' }}/>
+            </colgroup>
             <thead>
               <tr>
-                <th>Tür</th>
-                <th>Firma Adı</th>
-                <th>Adres</th>
-                <th>Telefon</th>
-                <th>E-posta</th>
+                <th>#</th>
+                <th>Firma adı</th>
+                <th>İletişim</th>
+                <th style={{textAlign:'right'}} aria-sort={sort === 'balance_desc' ? 'descending' : sort === 'balance_asc' ? 'ascending' : 'none'}><button type="button" className={styles.sortHeading} title="Ödeme ve mahsuplar sonrası cari açık tutar (TRY)" onClick={() => { setSort(sort === 'balance_desc' ? 'balance_asc' : 'balance_desc'); setPage(1); }}>Cari açık {sort === 'balance_desc' ? '↓' : sort === 'balance_asc' ? '↑' : '↕'}</button></th>
+                <th aria-sort={sort === 'requests_desc' ? 'descending' : sort === 'requests_asc' ? 'ascending' : 'none'}><button type="button" className={styles.sortHeading} onClick={() => { setSort(sort === 'requests_desc' ? 'requests_asc' : 'requests_desc'); setPage(1); }}>Talepler {sort === 'requests_desc' ? '↓' : sort === 'requests_asc' ? '↑' : '↕'}</button></th>
                 <th>Notlar</th>
-                <th style={{ width: 80 }}>İşlem</th>
+                <th style={{ textAlign: 'right' }}>İşlemler</th>
               </tr>
             </thead>
             <tbody>
@@ -136,22 +166,31 @@ export default function SpektrotekMusteriler() {
                 <tr><td colSpan={7} style={{ textAlign: 'center', padding: 24, color: 'var(--color-text-tertiary)' }}>Yükleniyor…</td></tr>
               ) : customers.length === 0 ? (
                 <tr><td colSpan={7} style={{ textAlign: 'center', padding: 32, color: 'var(--color-text-tertiary)' }}>Kayıt bulunamadı.</td></tr>
-              ) : customers.map(c => (
+              ) : customers.map((c, index) => (
                 <tr key={c.id} style={{ opacity: c.status === 'Passive' ? 0.55 : 1 }}>
+                  <td className={styles.rowNumber}>{(page - 1) * limit + index + 1}</td>
                   <td>
-                    <span className={styles.badge} style={{ background: 'var(--color-surface-2)', color: 'var(--color-text-secondary)' }}>{c.type}</span>
+                    <div className={styles.companyCell}>
+                      <div className={styles.companyName}>
+                        <Link href={`/laboratuvar/spektrotek/musteriler/${c.id}`}>{c.name}</Link>
+                        <span className={styles.cellSubtext}>{c.type}{c.authorizedPerson ? ` · ${c.authorizedPerson}` : ''}</span>
+                      </div>
+                    </div>
                   </td>
-                  <td style={{ fontWeight: 600, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.name}><Link href={`/laboratuvar/spektrotek/musteriler/${c.id}`} style={{ color: 'var(--color-accent)' }}>{c.name}</Link></td>
-                  <td style={{ maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.8rem' }} title={c.address}>{c.address}</td>
-                  <td style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{c.phone}</td>
-                  <td style={{ fontSize: '0.8rem', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.email}>{c.email}</td>
-                  <td style={{ fontSize: '0.8rem', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.notes}>{c.notes}</td>
+                  <td><div className={styles.contactCell}>
+                    {c.email && <a href={`mailto:${c.email}`} title={c.email}>{c.email}</a>}
+                    {c.phone && <a href={`tel:${c.phone}`}>{c.phone}</a>}
+                    {!c.email && !c.phone && <span className={styles.cellSubtext}>İletişim eklenmemiş</span>}
+                  </div></td>
+                  <td className={styles.balanceAmount} title={c.openBalance == null ? 'Cari eşleşmesini kontrol edin' : 'TRY · ödeme ve mahsuplar sonrası'}>{c.openBalance == null ? '—' : new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(c.openBalance)}</td>
+                  <td><span className={styles.requestCount}>{c.requestCount || 0}</span></td>
+                  <td className={styles.mutedCell} title={c.notes}>{c.notes ? (c.notes.length > 65 ? `${c.notes.slice(0,65)}…` : c.notes) : '—'}</td>
                   <td>
-                    <div style={{ display: 'flex', gap: 4 }}>
-                      <button className={`${styles.btn} ${styles.btnSm}`} onClick={() => openEdit(c)}><Edit size={13} /></button>
+                    <div className={styles.rowActions}>
+                      <button className={styles.iconBtn} title="Müşteriyi düzenle" aria-label={`${c.name} düzenle`} onClick={() => openEdit(c)}><Edit size={14} /></button>
                       {showPassive
-                        ? <button className={`${styles.btn} ${styles.btnSm}`} onClick={() => handleRecall(c.id)} title="Aktive et"><Plus size={13} /></button>
-                        : <button className={`${styles.btn} ${styles.btnSm} ${styles.btnDanger}`} onClick={() => handleDelete(c.id)}><Trash2 size={13} /></button>
+                        ? <button className={styles.iconBtn} onClick={() => handleRecall(c.id)} title="Aktive et" aria-label={`${c.name} aktive et`}><Plus size={14} /></button>
+                        : <button className={`${styles.iconBtn} ${styles.iconDanger}`} title="Pasife al" aria-label={`${c.name} pasife al`} onClick={() => handleDelete(c.id)}><Trash2 size={14} /></button>
                       }
                     </div>
                   </td>
@@ -161,13 +200,7 @@ export default function SpektrotekMusteriler() {
           </table>
         </div>
 
-        <div className={styles.pagination}>
-          <span className={styles.paginationInfo}>Toplam {total} kayıt · Sayfa {page}/{totalPages || 1}</span>
-          <div className={styles.paginationBtns}>
-            <button className={`${styles.btn} ${styles.btnSm} ${page === 1 ? styles.btnDisabled : ''}`} onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Önceki</button>
-            <button className={`${styles.btn} ${styles.btnSm} ${page >= totalPages ? styles.btnDisabled : ''}`} onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>Sonraki</button>
-          </div>
-        </div>
+        <ListPagination className={styles.pagination} page={page} totalPages={totalPages} total={total} onPageChange={setPage} />
       </div>
 
       {modalOpen && (
@@ -175,50 +208,50 @@ export default function SpektrotekMusteriler() {
           <div className={styles.modal}>
             <div className={styles.modalHeader}>
               <h2 className={styles.modalTitle}>{editingId ? 'Müşteriyi Düzenle' : 'Yeni Müşteri'}</h2>
-              <button className={styles.modalClose} onClick={() => setModalOpen(false)}>×</button>
+              <button aria-label="Kapat" className={styles.modalClose} onClick={() => setModalOpen(false)}>×</button>
             </div>
             <form onSubmit={handleSave} className={styles.formGrid2}>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Tür</label>
-                <select className={styles.formSelect} value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
+                <label className={styles.formLabel} htmlFor="customer-type">Tür</label>
+                <select id="customer-type" className={styles.formSelect} value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
                   {['Hastane','Üniversite','Özel Lab.','Fabrika','Tedarikçi','Bayi','Müşteri','Diğer'].map(t => <option key={t}>{t}</option>)}
                 </select>
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Firma Adı *</label>
-                <input className={styles.formInput} required value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} />
+                <label className={styles.formLabel} htmlFor="customer-name">Firma Adı *</label>
+                <input id="customer-name" className={styles.formInput} required value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} />
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Yetkili Kişi</label>
-                <input className={styles.formInput} value={form.authorizedPerson || ''} onChange={e => setForm({ ...form, authorizedPerson: e.target.value })} />
+                <label className={styles.formLabel} htmlFor="customer-authorizedPerson">Yetkili Kişi</label>
+                <input id="customer-authorizedPerson" className={styles.formInput} value={form.authorizedPerson || ''} onChange={e => setForm({ ...form, authorizedPerson: e.target.value })} />
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Telefon</label>
-                <input className={styles.formInput} value={form.phone || ''} onChange={e => setForm({ ...form, phone: e.target.value })} />
+                <label className={styles.formLabel} htmlFor="customer-phone">Telefon</label>
+                <input id="customer-phone" className={styles.formInput} value={form.phone || ''} onChange={e => setForm({ ...form, phone: e.target.value })} />
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>E-posta</label>
-                <input className={styles.formInput} type="email" value={form.email || ''} onChange={e => setForm({ ...form, email: e.target.value })} />
+                <label className={styles.formLabel} htmlFor="customer-email">E-posta</label>
+                <input id="customer-email" className={styles.formInput} type="email" value={form.email || ''} onChange={e => setForm({ ...form, email: e.target.value })} />
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Web Sitesi</label>
-                <input className={styles.formInput} value={form.web || ''} onChange={e => setForm({ ...form, web: e.target.value })} />
+                <label className={styles.formLabel} htmlFor="customer-web">Web Sitesi</label>
+                <input id="customer-web" className={styles.formInput} value={form.web || ''} onChange={e => setForm({ ...form, web: e.target.value })} />
               </div>
               <div className={`${styles.formGroup} ${styles.fullSpan}`}>
-                <label className={styles.formLabel}>Adres</label>
-                <input className={styles.formInput} value={form.address || ''} onChange={e => setForm({ ...form, address: e.target.value })} />
+                <label className={styles.formLabel} htmlFor="customer-address">Adres</label>
+                <input id="customer-address" className={styles.formInput} value={form.address || ''} onChange={e => setForm({ ...form, address: e.target.value })} />
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Vergi Dairesi</label>
-                <input className={styles.formInput} value={form.taxOffice || ''} onChange={e => setForm({ ...form, taxOffice: e.target.value })} />
+                <label className={styles.formLabel} htmlFor="customer-taxOffice">Vergi Dairesi</label>
+                <input id="customer-taxOffice" className={styles.formInput} value={form.taxOffice || ''} onChange={e => setForm({ ...form, taxOffice: e.target.value })} />
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Vergi No</label>
-                <input className={styles.formInput} value={form.taxNumber || ''} onChange={e => setForm({ ...form, taxNumber: e.target.value })} />
+                <label className={styles.formLabel} htmlFor="customer-taxNumber">Vergi No</label>
+                <input id="customer-taxNumber" className={styles.formInput} value={form.taxNumber || ''} onChange={e => setForm({ ...form, taxNumber: e.target.value })} />
               </div>
               <div className={`${styles.formGroup} ${styles.fullSpan}`}>
-                <label className={styles.formLabel}>Notlar</label>
-                <textarea className={styles.formTextarea} value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} />
+                <label className={styles.formLabel} htmlFor="customer-notes">Notlar</label>
+                <textarea id="customer-notes" className={styles.formTextarea} value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} />
               </div>
               <div className={styles.formActions}>
                 <button type="button" className={styles.btn} onClick={() => setModalOpen(false)}>İptal</button>

@@ -28,6 +28,7 @@ import {
 import { messageReplyStatus } from "@/lib/kysMessageReply";
 import { TASK_CATEGORIES, isOverdue, isMultiDayTask } from "@/lib/kysTaskPlanning";
 import LabAkisi from "./LabAkisi";
+import CalendarConnection from "./CalendarConnection";
 import styles from "./iletisim.module.css";
 
 type Person = { ID: number | string; Ad: string };
@@ -163,7 +164,7 @@ export default function IletisimClient({
     return () => clearTimeout(initial);
   }, [load]);
   useEffect(() => {
-    if (tab !== "Mesaj") return;
+    if (tab !== "Mesaj" && tab !== "Görev") return;
     const timer = setInterval(() => void load(true), 30000);
     return () => clearInterval(timer);
   }, [tab, load]);
@@ -534,7 +535,7 @@ export default function IletisimClient({
         )}
         {tab === "Mesaj" && (
           <>
-          <select aria-label="Mesaj yanıt durumu" value={messageStatusFilter} onChange={event=>setMessageStatusFilter(event.target.value)}><option>Tümü</option><option>Yanıtınız bekleniyor</option><option>Yanıt bekleniyor</option></select>
+          <select aria-label="Mesaj yanıt durumu" value={messageStatusFilter} onChange={event=>setMessageStatusFilter(event.target.value)}><option>Tümü</option><option>Yanıtınız bekleniyor</option><option>Yanıt bekleniyor</option><option>Tamamlandı</option></select>
           <div className={styles.viewToggle} aria-label="Mesaj görünümü">
             <button className={messageView === "gelen" ? styles.selected : ""} onClick={() => setMessageView("gelen")}>
               <MessageSquare size={15} /> Mesajlar ({data.mesajlar.length}) · {data.mesajlar.filter(thread => messageReplyStatus(thread.messages, currentUserId) === "Yanıtınız bekleniyor").length} yanıtınızı bekliyor
@@ -602,6 +603,10 @@ export default function IletisimClient({
           </>
         )}
       </div>}
+      {tab === "Görev" && taskView === "takvim" && <>
+        {searchParams.get("takvim") === "error" && <p role="alert">Google bağlantısı tamamlanamadı. İzinleri ve kurulum ayarlarını kontrol edip yeniden bağlayın.</p>}
+        <CalendarConnection onSync={() => load(true)} />
+      </>}
       {tab === "Lab Akışı" ? <LabAkisi /> : loading ? (
         <div className={styles.empty}>Yükleniyor…</div>
       ) : tab === "İstatistikler" ? (
@@ -741,7 +746,7 @@ export default function IletisimClient({
                         )}
                       </small>
                       <strong>{last.baslik}</strong>
-                      <span className={styles.messageReplyStatus} data-pending={last.olusturanId !== currentUserId}>{messageReplyStatus(thread.messages, currentUserId)}</span>
+                      <span className={styles.messageReplyStatus} data-pending={messageReplyStatus(thread.messages, currentUserId) === "Yanıtınız bekleniyor"}>{messageReplyStatus(thread.messages, currentUserId)}</span>
                       <time>{fmt(last.createdAt)}</time>
                     </span>
                     <ChevronDown
@@ -793,6 +798,7 @@ export default function IletisimClient({
                         <button disabled={sendingMessage || (!reply[thread.id]?.trim() && !replyFiles[thread.id]?.length)} aria-label="Yanıt gönder" onClick={() => void answer(thread.id)}>
                           <Send size={15} />
                         </button>
+                        {messageReplyStatus(thread.messages, currentUserId) !== "Tamamlandı" && <button type="button" disabled={taskBusy || sendingMessage} onClick={() => void action({ islem: "mesaj-tamamla", konusmaId: thread.id })}><CheckCircle2 size={15} />Tamamlandı</button>}
                         <button className={styles.archiveButton} onClick={() => void action({ islem: messageView === "arsiv" ? "mesaj-arsivden-cikar" : "mesaj-arsivle", konusmaId: thread.id })} title={messageView === "arsiv" ? "Konuşmayı arşivden çıkar" : "Konuşmayı arşivle"} aria-label={messageView === "arsiv" ? "Konuşmayı arşivden çıkar" : "Konuşmayı arşivle"}>{messageView === "arsiv" ? <ArchiveRestore size={15} /> : <Archive size={15} />}</button>
                       </div>
                       <MessageFilePicker files={replyFiles[thread.id] || []} disabled={sendingMessage} onChange={files => setReplyFiles(current => ({ ...current, [thread.id]: files }))} />

@@ -1,0 +1,15 @@
+require('./register-local-ts.cjs');
+const assert = require('node:assert/strict');
+const { formatQuantity } = require('../lib/formatQuantity.ts');
+const { openInvoiceAmount } = require('../lib/spektrotek/customerBalance.ts');
+assert.equal(formatQuantity('10.0000'), '10');
+assert.equal(formatQuantity('1.0000'), '1');
+assert.equal(formatQuantity('1.2500'), '1,25');
+assert.equal(formatQuantity(0), '0');
+assert.equal(formatQuantity(null), '—');
+assert.equal(openInvoiceAmount('1000.00','250.00','100.00','Kısmen Ödendi'),650);
+assert.equal(openInvoiceAmount(1000,0,0,'Ödendi'),0);
+assert.equal(openInvoiceAmount(1000,0,0,'İptal'),0);
+assert.equal(openInvoiceAmount(1000,1200,0,'Ödeme Bekliyor'),0);
+assert.equal(openInvoiceAmount(10.1,0.1,0,'Ödeme Bekliyor'),10);
+console.log('PASS: decimal quantity formatting, paid/cancelled invoices, partial payments, allocations and overpayments.');

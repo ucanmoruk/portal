@@ -1,11 +1,14 @@
 'use client';
+import RecordDialog,{type PreviewRecord} from '../_components/RecordDialog';
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Search, ExternalLink } from 'lucide-react';
 import { getQuoteDetails } from '@/lib/spektrotek/quoteActions';
 import type { QuoteDetailListItem } from '@/lib/spektrotek/quoteActions';
-import tableStyles from '@/app/styles/table.module.css';
+import baseStyles from '@/app/styles/table.module.css';
+import styles from '../spektrotek.module.css';
+const tableStyles: Record<string, string> = { ...baseStyles, ...styles, pageTitle: styles.title, pageSubtitle: styles.subtitle, tableCard: styles.card, tableWrapper: styles.overflowX, pageSizeSelect: styles.filterSelect };
 
 export default function SpektrotekTeklifDetaylari() {
   const router = useRouter();
@@ -14,6 +17,7 @@ export default function SpektrotekTeklifDetaylari() {
   const initialPage = Number(searchParams.get('page') || '1');
   const initialLimit = Number(searchParams.get('limit') || '20');
 
+  const [preview,setPreview] = useState<PreviewRecord|null>(null);
   const [details, setDetails] = useState<QuoteDetailListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -60,11 +64,12 @@ export default function SpektrotekTeklifDetaylari() {
     returnParams.set('page', String(page));
     returnParams.set('limit', String(limit));
     const returnTo = `/laboratuvar/spektrotek/teklif-detaylari?${returnParams.toString()}`;
-    router.push(`/laboratuvar/spektrotek/teklifler/${quoteId}?returnTo=${encodeURIComponent(returnTo)}`);
+    setPreview({kind:'quote',id:String(quoteId)});
   };
 
   return (
     <div className={tableStyles.page}>
+      <RecordDialog key={preview?`${preview.kind}:${preview.id}`:'closed'} record={preview} onClose={()=>{setPreview(null);void load();}}/>
       <div className={tableStyles.pageHeader}>
         <div>
           <h1 className={tableStyles.pageTitle}>Teklif Detayları</h1>
@@ -100,19 +105,31 @@ export default function SpektrotekTeklifDetaylari() {
         </div>
       </div>
 
-      <div className={tableStyles.tableCard}>
+      <div className={`${tableStyles.tableCard} ${styles.listCard}`}>
+
+
         <div className={tableStyles.tableWrapper}>
           <table className={tableStyles.table}>
+            <colgroup>
+              <col style={{ width: '12%' }}/>
+              <col style={{ width: '10%' }}/>
+              <col style={{ width: '21%' }}/>
+              <col style={{ width: '27%' }}/>
+              <col style={{ width: '6%' }}/>
+              <col style={{ width: '11%' }}/>
+              <col style={{ width: '7%' }}/>
+              <col style={{ width: '6%' }}/>
+            </colgroup>
             <thead>
               <tr>
-                <th style={{ width: 110 }}>Teklif No</th>
-                <th style={{ width: 90 }}>Tarih</th>
+                <th>Teklif No</th>
+                <th>Tarih</th>
                 <th>Firma Adı</th>
                 <th>Ürün/Hizmet Adı</th>
-                <th style={{ width: 80, textAlign: 'right' }}>Adet</th>
-                <th style={{ width: 120, textAlign: 'right' }}>Birim Fiyat</th>
-                <th style={{ width: 90 }}>Para Birimi</th>
-                <th style={{ width: 44 }}></th>
+                <th style={{ textAlign: 'right' }}>Adet</th>
+                <th style={{ textAlign: 'right' }}>Birim Fiyat</th>
+                <th>Para Birimi</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>

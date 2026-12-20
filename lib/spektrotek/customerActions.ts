@@ -4,6 +4,9 @@ import poolPromise from '@/lib/db';
 import type { SktCustomer } from './types';
 import { getPortalUser } from '@/lib/portalYetki';
 import { findCompany } from './customerIdentity';
+import { customerAliases, resolveCustomerId } from './customerAliases';
+import { readCustomerBalances } from './customerBalance';
+import { ensureCustomerWorkspace } from './customerWorkspace';
 import { isNeonMigrated } from '@/lib/neonMigrationState';
 
 async function authorize() {
@@ -12,7 +15,10 @@ async function authorize() {
 }
 
 
+export type CustomerSort = 'name_asc' | 'name_desc' | 'requests_desc' | 'requests_asc' | 'balance_desc' | 'balance_asc';
+
 export type CustomerFilter = {
+  sort?: CustomerSort;
   search?: string;
   status?: string;
   page: number;
@@ -21,6 +27,7 @@ export type CustomerFilter = {
 
 type CustomerRow = {
   ID: number;
+  RequestCount?: number | string | null;
   Ad?: string | null;
   Tur2?: string | null;
   Yetkili?: string | null;
@@ -41,6 +48,8 @@ export async function getCustomers(filter: CustomerFilter = { page: 1, limit: 15
 
     let where = "Kimin IN ('Spektrotek','Semih')";
 
+    const aliases = await customerAliases();
+    if (aliases.length) where += ` AND ID NOT IN (${aliases.map(a=>Number(a.SourceID)).join(',')})`;
     if (filter.search) {
       where += ` AND (
         LOWER(ISNULL(Ad, '')) LIKE LOWER(@search)
@@ -60,10 +69,12 @@ export async function getCustomers(filter: CustomerFilter = { page: 1, limit: 15
 
     filter = { ...filter, page: Math.max(1, Math.floor(Number(filter.page) || 1)), limit: Math.min(10000, Math.max(1, Math.floor(Number(filter.limit) || 15))) };
     const offset = (filter.page - 1) * filter.limit;
+    const balanceSort = filter.sort === 'balance_desc' || filter.sort === 'balance_asc';
+    await ensureCustomerWorkspace();
 
     const req = pool.request()
-      .input('offset', offset)
-      .input('limit', filter.limit);
+      .input('offset', balanceSort ? 0 : offset)
+      .input('limit', balanceSort ? 10000 : filter.limit);
 
     if (filter.search) req.input('search', `%${filter.search}%`);
     if (filter.status && filter.status !== 'All') {
@@ -76,11 +87,26 @@ export async function getCustomers(filter: CustomerFilter = { page: 1, limit: 15
       countReq.input('status', filter.status === 'Passive' ? 'Pasif' : 'Aktif');
     }
 
-    const [data, count] = await Promise.all([
-      req.query(`SELECT ID, Ad, Tur2, Yetkili, Telefon, Email, Web, Adres, VergiDairesi, VergiNo, Notlar, Durum
-        FROM RootTedarikci WITH (NOLOCK) WHERE ${where}
-        ORDER BY Ad ASC OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`),
+    // Sort the full result set before paging. Only these fixed SQL expressions are accepted.
+    const orders: Record<CustomerSort, string> = {
+      balance_desc: 'Ad ASC, ID ASC',
+      balance_asc: 'Ad ASC, ID ASC',
+      name_asc: 'Ad ASC, ID ASC',
+      name_desc: 'Ad DESC, ID ASC',
+      requests_desc: 'ISNULL(requestStats.RequestCount, 0) DESC, Ad ASC, ID ASC',
+      requests_asc: 'ISNULL(requestStats.RequestCount, 0) ASC, Ad ASC, ID ASC',
+    };
+    const orderBy = filter.sort && Object.hasOwn(orders, filter.sort) ? orders[filter.sort] : orders.name_asc;
+    const [data, count, balances] = await Promise.all([
+      req.query(`SELECT ID, Ad, Tur2, Yetkili, Telefon, Email, Web, Adres, VergiDairesi, VergiNo, Notlar, Durum,
+          ISNULL(requestStats.RequestCount, 0) AS RequestCount
+        FROM RootTedarikci customer WITH (NOLOCK)
+        LEFT JOIN (SELECT FirmaID, COUNT(*) AS RequestCount FROM STalepListe WITH (NOLOCK) GROUP BY FirmaID) requestStats
+          ON requestStats.FirmaID = customer.ID
+        WHERE ${where}
+        ORDER BY ${orderBy} OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`),
       countReq.query(`SELECT COUNT(*) as total FROM RootTedarikci WITH (NOLOCK) WHERE ${where}`),
+      readCustomerBalances(),
     ]);
 
     const customers: SktCustomer[] = (data.recordset as CustomerRow[]).map((r) => ({
@@ -96,9 +122,16 @@ export async function getCustomers(filter: CustomerFilter = { page: 1, limit: 15
       taxNumber: r.VergiNo || '',
       notes: r.Notlar || '',
       status: r.Durum === 'Pasif' ? 'Passive' : 'Active',
+      requestCount: Number(r.RequestCount || 0),
+      openBalance: balances.get(Number(r.ID)) ?? (balances.has(Number(r.ID)) ? null : 0),
     }));
 
-    return { customers, totalCount: count.recordset[0].total as number };
+    if (balanceSort) customers.sort((a, b) => {
+      if (a.openBalance == null) return b.openBalance == null ? Number(a.id) - Number(b.id) : 1;
+      if (b.openBalance == null) return -1;
+      return (filter.sort === 'balance_desc' ? b.openBalance - a.openBalance : a.openBalance - b.openBalance) || a.name.localeCompare(b.name, 'tr') || Number(a.id) - Number(b.id);
+    });
+    return { customers: balanceSort ? customers.slice(offset, offset + filter.limit) : customers, totalCount: count.recordset[0].total as number };
   } catch (e) {
     console.error('getCustomers error:', e);
     return { customers: [], totalCount: 0, error: 'Müşteriler alınamadı. Yetki ve bağlantıyı kontrol edin.' };
@@ -115,7 +148,7 @@ export async function addCustomer(data: Partial<SktCustomer>) {
     try {
       const rows = (await tx.request().query(await isNeonMigrated() ? "SELECT ID,Ad,VergiNo FROM RootTedarikci WHERE Kimin IN ('Spektrotek','Semih') FOR UPDATE" : "SELECT ID,Ad,VergiNo FROM RootTedarikci WITH (UPDLOCK,HOLDLOCK) WHERE Kimin IN ('Spektrotek','Semih')")).recordset;
       const existing = findCompany(rows.map((r: CustomerRow) => ({ id: String(r.ID), name: r.Ad || '', taxNumber: r.VergiNo || '' })), data.name, data.taxNumber);
-      if (existing) { await tx.commit(); return { success: true, customerId: existing.id, existing: true }; }
+      if (existing) { await tx.commit(); return { success: true, customerId: String(await resolveCustomerId(Number(existing.id))), existing: true }; }
       const result = await tx.request()
         .input('Ad', data.name.trim()).input('Tur2', data.type || 'Müşteri')
         .input('Yetkili', data.authorizedPerson || '').input('Telefon', data.phone || '')
@@ -136,6 +169,7 @@ export async function updateCustomer(id: string, data: Partial<SktCustomer>) {
   try {
     await authorize();
     const pool = await poolPromise;
+    if (await resolveCustomerId(Number(id)) !== Number(id)) return { success: false };
     if (!/^\d+$/.test(id)) return { success: false };
     if (data.name !== undefined && (!data.name.trim() || data.name.length > 300)) return { success: false };
     if (data.name !== undefined || data.taxNumber !== undefined) {

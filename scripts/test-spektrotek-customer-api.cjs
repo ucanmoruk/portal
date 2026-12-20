@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
 const mock=(file,exports)=>{const id=require.resolve(path.resolve(file));require.cache[id]={id,filename:id,loaded:true,exports}};
 let user=null,created=0;
 mock('lib/portalYetki.ts',{getPortalUser:async()=>user});
-mock('lib/spektrotek/customerWorkspace.ts',{readCustomerWorkspace:async id=>{if(id!==7)throw Error('not found');return {customer:{name:'Firma A'},requests:[{ID:50,TalepNo:10},{ID:51,TalepNo:10}],orders:[]}},saveService:async()=>{created++}});
+mock('lib/spektrotek/customerWorkspace.ts',{readCustomerWorkspace:async id=>{if(id!==7)throw Error('not found');return {customer:{id:'7',name:'Firma A'},requests:[{ID:50,TalepNo:10},{ID:51,TalepNo:10}],orders:[]}},saveService:async()=>{created++}});
 mock('lib/spektrotek/requestActions.ts',{createRequest:async data=>{assert.equal(data.customerId,'7');created++;return {success:true,id:11}}});
 mock('lib/spektrotek/quoteActions.ts',{createQuoteFromRequest:async id=>{assert.equal(id,'db-51');created++;return {success:true,quoteId:3}}});
 mock('lib/kysStore.ts',{createKysRequest:async()=>{created++;return 1}});

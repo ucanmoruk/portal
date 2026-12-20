@@ -1,7 +1,8 @@
-type Message = { olusturanId: string };
+type Message = { olusturanId: string; durum?: string };
 
 // Reading a message does not count as a reply. Only the latest sender determines the turn.
 export function messageReplyStatus(messages: readonly Message[], userId: string) {
+  if (messages[0]?.durum === "Tamamlandı") return "Tamamlandı";
   const last = messages.at(-1);
   if (!last) return null;
   return last.olusturanId === userId ? "Yanıt bekleniyor" : "Yanıtınız bekleniyor";

@@ -127,7 +127,7 @@ export async function listKysIletisim(user: User, includeDetails = true) {
   for(const row of participantRows.recordset){const id=number(row,"KonusmaID");const list=participantsByThread.get(id)||[];list.push({id:string(row,"KullaniciID"),ad:string(row,"KullaniciAd")});participantsByThread.set(id,list);}
   const archived=(await pool.request().input("UserID",user.userId).query("SELECT KonusmaID FROM KysIletisimArsiv WHERE KullaniciID=@UserID")).recordset.map((row:Row)=>number(row,"KonusmaID"));
   const archivedSet=new Set(archived);
-  const allThreads=Array.from(new Set(messages.map((item:any)=>item.konusmaId||item.id))).map(id=>({id,participants:participantsByThread.get(Number(id))||[],messages:messages.filter((item:any)=>(item.konusmaId||item.id)===id).sort((a:any,b:any)=>String(a.createdAt).localeCompare(String(b.createdAt)))})).sort((a,b)=>String(b.messages.at(-1)?.createdAt).localeCompare(String(a.messages.at(-1)?.createdAt)));
+  const allThreads=Array.from(new Set(messages.map((item:any)=>item.konusmaId||item.id))).map(id=>({id,durum:messages.find(item=>item.id===id)?.durum||'Aktif',participants:participantsByThread.get(Number(id))||[],messages:messages.filter((item:any)=>(item.konusmaId||item.id)===id).sort((a:any,b:any)=>String(a.createdAt).localeCompare(String(b.createdAt)) || a.id-b.id)})).sort((a,b)=>String(b.messages.at(-1)?.createdAt).localeCompare(String(a.messages.at(-1)?.createdAt)));
   return {duyurular:items.filter((item:any)=>item.tur==="Duyuru").map((item:any)=>({...item,okuyanlar:readsByItem.get(item.id)||[]})),mesajlar:allThreads.filter(thread=>!archivedSet.has(Number(thread.id))),arsivMesajlar:allThreads.filter(thread=>archivedSet.has(Number(thread.id))),gorevler:items.filter((item:any)=>item.tur==="Görev").map((item:any)=>({...item,akış:logByTask.get(item.id)||[],yorumlar:comments.filter(comment=>comment.konusmaId===item.id).reverse()}))};
 }
 
@@ -193,12 +193,20 @@ export async function replyKysMesaj(threadId:number,icerik:string,user:User,file
   const others=(await pool.request().input("ThreadID",threadId).input("UserID",user.userId).query("SELECT KullaniciAd FROM KysIletisimKatilimci WHERE KonusmaID=@ThreadID AND KullaniciID<>@UserID ORDER BY ID")).recordset.map((row:Row)=>string(row,"KullaniciAd")).join(", ");
   const tx=await pool.transaction(); await tx.begin();
   try {
+    await tx.request().input("ThreadID",threadId).query("UPDATE KysIletisim SET Durum='Aktif',UpdatedAt=GETDATE() WHERE ID=@ThreadID AND Tur='Mesaj'");
     const result=await tx.request().input("Baslik",string(root,"Baslik")).input("Icerik",text(icerik)).input("OlusturanID",user.userId).input("OlusturanAd",user.userName).input("AliciID",null).input("AliciAd",others).input("ThreadID",threadId)
       .query("INSERT INTO KysIletisim (Tur,Baslik,Icerik,OlusturanID,OlusturanAd,AliciID,AliciAd,KonusmaID,Durum) OUTPUT INSERTED.ID VALUES ('Mesaj',@Baslik,@Icerik,@OlusturanID,@OlusturanAd,@AliciID,@AliciAd,@ThreadID,'Aktif')");
     await saveMessageFiles(tx,Number(result.recordset[0]?.ID),files);
     await tx.request().input("ThreadID",threadId).query("DELETE FROM KysIletisimArsiv WHERE KonusmaID=@ThreadID");
     await tx.commit();
   } catch(error) { await tx.rollback(); throw error; }
+}
+
+export async function completeKysMesaj(threadId:number,user:User){
+  await ensureKysIletisimSchema();const pool=await cosmoPool;
+  const allowed=(await pool.request().input("ThreadID",threadId).input("UserID",user.userId).query("SELECT TOP 1 ID FROM KysIletisimKatilimci WHERE KonusmaID=@ThreadID AND KullaniciID=@UserID")).recordset[0];
+  if(!allowed)throw new Error("Bu konuşmaya erişiminiz yok.");
+  await pool.request().input("ThreadID",threadId).query("UPDATE KysIletisim SET Durum='Tamamlandı',UpdatedAt=GETDATE() WHERE ID=@ThreadID AND Tur='Mesaj'");
 }
 
 export async function archiveKysMesaj(threadId:number,user:User){await ensureKysIletisimSchema();const pool=await cosmoPool;const allowed=(await pool.request().input("ThreadID",threadId).input("UserID",user.userId).query("SELECT TOP 1 ID FROM KysIletisimKatilimci WHERE KonusmaID=@ThreadID AND KullaniciID=@UserID")).recordset[0];if(!allowed)throw new Error("Bu konuşmaya erişiminiz yok.");await pool.request().input("ThreadID",threadId).input("UserID",user.userId).query(hasMysqlConfig()?"INSERT IGNORE INTO KysIletisimArsiv (KonusmaID,KullaniciID) VALUES (@ThreadID,@UserID)":"IF NOT EXISTS (SELECT 1 FROM KysIletisimArsiv WHERE KonusmaID=@ThreadID AND KullaniciID=@UserID) INSERT INTO KysIletisimArsiv (KonusmaID,KullaniciID) VALUES (@ThreadID,@UserID)");}

@@ -3,10 +3,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import Link from "next/link";
+import { formatQuantity } from "@/lib/formatQuantity";
 import { Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import styles from "@/app/styles/table.module.css";
 import kys from "../../kys.module.css";
+import embeddedUi from "./embedded-detail.module.css";
 import { canReturnKysRequest, REQUEST_TRANSITIONS } from "@/lib/kysRequestRules";
 import SupplierApprovalDialog, { type SupplierMailSelection } from "../SupplierApprovalDialog";
 import TalepEditModal from "../TalepEditModal";
@@ -23,7 +25,7 @@ function dateFmt(value?: string | null) {
   return m ? `${m[3]}.${m[2]}.${m[1]}` : String(value).slice(0, 10);
 }
 
-export default function TalepDetayClient({ id }: { id: number }) {
+export default function TalepDetayClient({ id, embedded = false }: { id: number; embedded?: boolean }) {
   const [approvalOpen,setApprovalOpen]=useState(false);
   const [mailNotice,setMailNotice]=useState("");
   const [completingAll, setCompletingAll] = useState(false);
@@ -233,12 +235,12 @@ export default function TalepDetayClient({ id }: { id: number }) {
   const activeMails=detail.tedarikciMailleri?.filter(mail=>Number(mail.AktifOnay))||[];
   const sendingInProgress=activeMails.some(mail=>mail.Durum==="Gönderiliyor"&&!Number(mail.ZamanAsimi));
 
-  return (
+  const content = (
     <>
       {error && <div className={styles.errorBanner}>{error}</div>}
       <div className={styles.toolbar}>
         <div className={styles.toolbarLeft}>
-          <Link href={isOrder ? "/laboratuvar/kys/siparis-listesi" : "/laboratuvar/kys/talep-listesi"} className={styles.cancelBtn}>{isOrder ? "← Sipariş listesi" : "← Talep listesi"}</Link>
+          {!embedded && <Link href={isOrder ? "/laboratuvar/kys/siparis-listesi" : "/laboratuvar/kys/talep-listesi"} className={styles.cancelBtn}>{isOrder ? "← Sipariş listesi" : "← Talep listesi"}</Link>}
           <span className={kys.pill}>{detail.talep.talepNo}</span>
           <span className={kys.pill}>{detail.talep.durum}</span>
         </div>
@@ -259,6 +261,7 @@ export default function TalepDetayClient({ id }: { id: number }) {
       {mailNotice&&<p role="status" className={kys.muted}>{mailNotice}</p>}
       {isOrder && detail.satinAlmaYetkisi && <OrderPurchaseMatch key={`${id}-${detail.satinAlma?.id ?? "none"}`} orderId={id} series={detail.talep.seri} purchase={detail.satinAlma ?? null} onSaved={() => fetchDetail(true)} />}
       <div className={styles.tableCard} style={{ padding: 16 }}>
+        {embedded && <h3 className={embeddedUi.sectionTitle}>Sipariş bilgileri</h3>}
         <div className={kys.detailGrid}>
           <div className={kys.detailItem}><div className={kys.detailLabel}>{["Spektrotek", "Root"].includes(detail.talep.seri) ? "Firma adı" : "Talep türü"}</div><div className={kys.detailValue}>{["Spektrotek", "Root"].includes(detail.talep.seri) ? detail.talep.firmaAdi : detail.talep.talepTuru}</div></div>
           <div className={kys.detailItem}><div className={kys.detailLabel}>Oluşturan</div><div className={kys.detailValue}>{detail.talep.olusturanAd || "-"}</div></div>
@@ -274,16 +277,18 @@ export default function TalepDetayClient({ id }: { id: number }) {
       </div>
 
       <div className={styles.tableCard}>
+        {embedded && <h3 className={embeddedUi.tableTitle}>Sipariş kalemleri</h3>}
         <div className={styles.tableWrapper}>
           <table className={styles.table}>
+            {embedded && <colgroup>{[15,28,9,9,8,8,10,13].map((width,index) => <col key={index} style={{width:`${width}%`}}/>)}</colgroup>}
             <thead><tr><th>Kod</th><th>Malzeme</th><th>Miktar</th><th>{isOrder ? "Gönderilen" : "Kabul"}</th><th>Marka</th><th>Not</th><th>Durum</th><th></th></tr></thead>
             <tbody>
               {detail.kalemler.map(item => (
                 <tr key={item.id}>
                   <td className={styles.tdMono}>{item.kod || item.stokKod || "-"}</td>
                   <td className={styles.tdName}>{item.malzemeAdi}</td>
-                  <td>{item.miktar} {item.birim}</td>
-                  <td>{item.kabulMiktari} {item.birim}</td>
+                  <td>{formatQuantity(item.miktar)} {item.birim}</td>
+                  <td>{formatQuantity(item.kabulMiktari)} {item.birim}</td>
                   <td>{item.marka || "-"}</td>
                   <td className={styles.tdAdres}>{item.kullaniciNotu || item.ozellik || "-"}</td>
                   <td><span className={kys.pill}>{item.durum}</span></td>
@@ -296,13 +301,15 @@ export default function TalepDetayClient({ id }: { id: number }) {
       </div>
 
       <div className={styles.tableCard}>
+        {embedded && <h3 className={embeddedUi.tableTitle}>Teslimat geçmişi</h3>}
         <div className={styles.tableWrapper}>
           <table className={`${styles.table} ${kys.acceptanceTable}`}>
+            {embedded && <colgroup>{(detail.satinAlmaYetkisi ? [11,28,12,13,12,12,12] : [13,31,14,14,14,14]).map((width,index) => <col key={index} style={{width:`${width}%`}}/>)}</colgroup>}
             <thead><tr><th>{isOrder ? "Gönderim tarihi" : "Kabul tarihi"}</th><th>Kalem</th><th>{isOrder ? "Gönderilen miktar" : "Gelen miktar"}</th>{detail.satinAlmaYetkisi && <th>Tedarikçi</th>}<th>Değerlendiren</th><th>Genel değerlendirme</th><th>Belge / Düzeltme</th></tr></thead>
             <tbody>
               {detail.kabuller.length === 0 ? <tr><td colSpan={detail.satinAlmaYetkisi ? 7 : 6}><div className={styles.empty}>Kabul kaydı yok.</div></td></tr> : detail.kabuller.map(k => {
                 const item = detail.kalemler.find(i => i.id === k.kalemId);
-                return <tr key={k.id}><td>{dateFmt(k.kabulTarihi)}</td><td>{item?.malzemeAdi || k.kalemId}</td><td>{k.gelenMiktar} {item?.birim}</td>{detail.satinAlmaYetkisi && <td>{k.tedarikci || "-"}</td>}<td>{k.degerlendirenAd || "-"}</td><td>{k.genelDegerlendirme || "-"}</td><td>{detail.belgeler?.filter(b=>Number(b.KabulID)===k.id).map(b=><a key={b.ID} href={`/api/kys/talepler/${id}/belgeler/${b.ID}`} target="_blank" rel="noopener noreferrer" style={{display:"block"}}>{b.DosyaAdi}</a>)}<div className={styles.actionBtns}><button className={`${styles.editBtn} ${kys.iconButton}`} title="Düzelt" aria-label={`${item?.malzemeAdi || k.kalemId} kabulünü düzelt`} onClick={()=>openCorrect(k)}><Pencil size={16} aria-hidden="true" /></button><button disabled={saving} className={`${styles.deleteBtn} ${kys.iconButton}`} title="Kabulü sil" aria-label={`${item?.malzemeAdi || k.kalemId} kabulünü sil`} onClick={() => deleteAcceptance(k)}><Trash2 size={15} aria-hidden="true" /></button></div></td></tr>;
+                return <tr key={k.id}><td>{dateFmt(k.kabulTarihi)}</td><td>{item?.malzemeAdi || k.kalemId}</td><td>{formatQuantity(k.gelenMiktar)} {item?.birim}</td>{detail.satinAlmaYetkisi && <td>{k.tedarikci || "-"}</td>}<td>{k.degerlendirenAd || "-"}</td><td>{k.genelDegerlendirme || "-"}</td><td>{detail.belgeler?.filter(b=>Number(b.KabulID)===k.id).map(b=><a key={b.ID} href={`/api/kys/talepler/${id}/belgeler/${b.ID}`} target="_blank" rel="noopener noreferrer" style={{display:"block"}}>{b.DosyaAdi}</a>)}<div className={styles.actionBtns}><button className={`${styles.editBtn} ${kys.iconButton}`} title="Düzelt" aria-label={`${item?.malzemeAdi || k.kalemId} kabulünü düzelt`} onClick={()=>openCorrect(k)}><Pencil size={16} aria-hidden="true" /></button><button disabled={saving} className={`${styles.deleteBtn} ${kys.iconButton}`} title="Kabulü sil" aria-label={`${item?.malzemeAdi || k.kalemId} kabulünü sil`} onClick={() => deleteAcceptance(k)}><Trash2 size={15} aria-hidden="true" /></button></div></td></tr>;
               })}
             </tbody>
           </table>
@@ -371,4 +378,5 @@ export default function TalepDetayClient({ id }: { id: number }) {
       {approvalOpen && <SupplierApprovalDialog requestNo={detail.talep.talepNo} onClose={()=>setApprovalOpen(false)} onSend={sendSupplierMail} hasPrevious={Boolean(detail.tedarikciMailleri?.length)} sendingInProgress={sendingInProgress}/>}
     </>
   );
+  return embedded ? <div className={embeddedUi.embedded}>{content}</div> : content;
 }

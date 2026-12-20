@@ -1,5 +1,10 @@
 'use server';
+import { DEFAULT_QUOTE_NOTES } from './quoteTerms';
 
+import { ensureQuoteLines,writeQuoteLines } from './quoteLines';
+import { getPortalUser } from '@/lib/portalYetki';
+import { readCustomer } from './customerWorkspace';
+import { resolveCustomerId } from './customerAliases';
 import poolPromise from '@/lib/db';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -65,6 +70,8 @@ type QuoteItemRow = {
   Tutar: number;
   KDVTutar: number;
   GTutar: number;
+  CatalogID?: number | null;
+  Note?: string | null;
   StokKodu?: string | null;
   StokAdi?: string | null;
   Marka?: string | null;
@@ -139,11 +146,11 @@ export async function getQuotes(filter: QuoteFilter = { page: 1, limit: 15 }) {
       customerAddress: r.FirmaAdres || '',
       salesPersonId: r.YetkiliID,
       salesPersonName: r.YetkiliAdi || '-',
-      amount: r.Toplam ?? null,
+      amount: r.Toplam == null ? null : Number(r.Toplam),
       status: r.GenelDurum || 'Yeni Teklif',
       currency: r.ParaBirimi ?? null,
       notes: r.TeklifNot ?? undefined,
-      discount: r.Iskonto ?? null,
+      discount: r.Iskonto == null ? null : Number(r.Iskonto),
     }));
 
     return { quotes, totalCount: count.recordset[0].total as number };
@@ -176,8 +183,8 @@ export async function getQuote(id: string): Promise<SktQuote | null> {
       customerName: r.FirmaAdi || '-', customerAddress: r.FirmaAdres || '',
       customerEmail: r.FirmaEmail || '',
       salesPersonId: r.YetkiliID, salesPersonName: r.YetkiliAdi || '-',
-      amount: r.Toplam ?? null, status: r.GenelDurum || 'Yeni Teklif',
-      currency: r.ParaBirimi ?? null, notes: r.TeklifNot ?? undefined, discount: r.Iskonto ?? null,
+      amount: r.Toplam == null ? null : Number(r.Toplam), status: r.GenelDurum || 'Yeni Teklif',
+      currency: r.ParaBirimi ?? null, notes: r.TeklifNot ?? undefined, discount: r.Iskonto == null ? null : Number(r.Iskonto),
     };
   } catch (e) {
     console.error('getQuote error:', e);
@@ -187,22 +194,24 @@ export async function getQuote(id: string): Promise<SktQuote | null> {
 
 export async function getQuoteItems(quoteId: string): Promise<SktQuoteItem[]> {
   try {
+    await ensureQuoteLines();
     const pool = await poolPromise;
     const result = await pool.request().input('quoteId', quoteId).query(`
       SELECT D.ID, D.TeklifID, D.StokID, D.StokDurumu, D.Miktar, D.Birim,
              D.Fiyat, D.KDV, D.Tutar, D.KDVTutar, D.GTutar,
-             S.Kod as StokKodu, S.Ad as StokAdi, S.Marka
+             COALESCE(L.Code,S.Kod) as StokKodu,COALESCE(L.Name,S.Ad,D.StokDurumu) as StokAdi,COALESCE(L.Brand,S.Marka) AS Marka,L.CatalogID,L.Note
       FROM STeklifDetay D WITH (NOLOCK)
       LEFT JOIN SStokListe S WITH (NOLOCK) ON D.StokID = S.ID
+      LEFT JOIN ng_skt_quote_line L ON L.DetailID=D.ID
       WHERE D.TeklifID = @quoteId
     `);
     return (result.recordset as QuoteItemRow[]).map((r) => ({
       id: r.ID.toString(), quoteId: r.TeklifID.toString(),
-      productId: r.StokID, productCode: r.StokKodu ?? undefined, productName: r.StokAdi ?? undefined,
+      catalogId:r.CatalogID??undefined,note:r.Note||'',productId: r.StokID, productCode: r.StokKodu ?? undefined, productName: r.StokAdi ?? undefined,
       description: r.StokDurumu || r.StokAdi || '',
-      brand: r.Marka ?? undefined, quantity: r.Miktar, unit: r.Birim,
-      price: r.Fiyat, vatRate: r.KDV, amount: r.Tutar,
-      vatAmount: r.KDVTutar, totalAmount: r.GTutar,
+      brand: r.Marka ?? undefined, quantity: Number(r.Miktar), unit: r.Birim,
+      price: Number(r.Fiyat), vatRate: Number(r.KDV), amount: Number(r.Tutar),
+      vatAmount: Number(r.KDVTutar), totalAmount: Number(r.GTutar),
     }));
   } catch {
     return [];
@@ -211,6 +220,7 @@ export async function getQuoteItems(quoteId: string): Promise<SktQuoteItem[]> {
 
 export async function getQuoteDetails(filter: QuoteDetailFilter = { page: 1, limit: 15 }) {
   try {
+    await ensureQuoteLines();
     const pool = await poolPromise;
     let where = "Q.Durum = 'Aktif'";
 
@@ -223,8 +233,8 @@ export async function getQuoteDetails(filter: QuoteDetailFilter = { page: 1, lim
       where += ` AND (
         CAST(Q.TeklifNo AS NVARCHAR) LIKE @search
         OR C.Ad LIKE @search
-        OR S.Ad LIKE @search
-        OR S.Kod LIKE @search
+        OR COALESCE(L.Name,S.Ad) LIKE @search
+        OR COALESCE(L.Code,S.Kod) LIKE @search
         OR D.StokDurumu LIKE @search
       )`;
     }
@@ -237,12 +247,13 @@ export async function getQuoteDetails(filter: QuoteDetailFilter = { page: 1, lim
         SELECT
           D.ID, D.TeklifID, Q.TeklifNo, Q.Rev, Q.Tarih, Q.ParaBirimi,
           C.Ad as FirmaAdi,
-          S.Ad as StokAdi, S.Kod as StokKodu,
+          COALESCE(L.Name,S.Ad) as StokAdi,COALESCE(L.Code,S.Kod) as StokKodu,
           D.StokDurumu, D.Miktar, D.Fiyat
         FROM STeklifDetay D WITH (NOLOCK)
         INNER JOIN STeklifListe Q WITH (NOLOCK) ON D.TeklifID = Q.ID
         LEFT JOIN RootTedarikci C WITH (NOLOCK) ON Q.FirmaID = C.ID
         LEFT JOIN SStokListe S WITH (NOLOCK) ON D.StokID = S.ID
+        LEFT JOIN ng_skt_quote_line L ON L.DetailID=D.ID
         WHERE ${where}
         ORDER BY Q.Tarih DESC, Q.ID DESC, D.ID ASC
         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
@@ -253,6 +264,7 @@ export async function getQuoteDetails(filter: QuoteDetailFilter = { page: 1, lim
         INNER JOIN STeklifListe Q WITH (NOLOCK) ON D.TeklifID = Q.ID
         LEFT JOIN RootTedarikci C WITH (NOLOCK) ON Q.FirmaID = C.ID
         LEFT JOIN SStokListe S WITH (NOLOCK) ON D.StokID = S.ID
+        LEFT JOIN ng_skt_quote_line L ON L.DetailID=D.ID
         WHERE ${where}
       `),
     ]);
@@ -291,56 +303,31 @@ export async function updateQuoteStatus(id: string, newStatus: string) {
   }
 }
 
-export async function saveQuote(quoteId: string, data: Partial<SktQuote>, items: SktQuoteItem[]) {
-  try {
-    const pool = await poolPromise;
-    const transaction = await pool.transaction();
-    await transaction.begin();
-    try {
-      await transaction.request()
-        .input('id', quoteId)
-        .input('currency', data.currency)
-        .input('notes', data.notes)
-        .input('amount', data.amount)
-        .input('discount', data.discount || 0)
-        .input('status', data.status || 'Hazırlanıyor')
-        .query(`UPDATE STeklifListe SET ParaBirimi=@currency, TeklifNot=@notes, Toplam=@amount, Iskonto=@discount, GenelDurum=@status WHERE ID=@id`);
+export async function saveQuote(quoteId:string,data:Partial<SktQuote>,items:SktQuoteItem[]) {
+ try {
+  await ensureQuoteLines();const pool=await poolPromise;const tx=await pool.transaction();await tx.begin();
+  try {await writeQuoteLines(tx,quoteId,data,items);await tx.commit();revalidatePath('/laboratuvar/spektrotek/teklifler');return {success:true};}
+  catch(error){await tx.rollback();throw error;}
+ }catch {return {success:false};}
+}
 
-      await transaction.request().input('quoteId', quoteId)
-        .query(`DELETE FROM STeklifDetay WHERE TeklifID=@quoteId`);
-
-      for (const item of items) {
-        await transaction.request()
-          .input('quoteId', quoteId)
-          .input('productId', item.productId || 0)
-          .input('stokDurumu', item.description || '')
-          .input('qty', item.quantity)
-          .input('unit', item.unit)
-          .input('price', item.price)
-          .input('vat', item.vatRate)
-          .input('amount', item.amount)
-          .input('vatAmount', item.vatAmount)
-          .input('totalAmount', item.totalAmount)
-          .query(`INSERT INTO STeklifDetay (TeklifID, StokID, StokDurumu, Miktar, Birim, Fiyat, KDV, Tutar, KDVTutar, GTutar)
-                  VALUES (@quoteId, @productId, @stokDurumu, @qty, @unit, @price, @vat, @amount, @vatAmount, @totalAmount)`);
-      }
-
-      await transaction.commit();
-      revalidatePath('/laboratuvar/spektrotek/teklifler');
-      revalidatePath(`/laboratuvar/spektrotek/teklifler/${quoteId}`);
-      return { success: true };
-    } catch (err) {
-      await transaction.rollback();
-      throw err;
-    }
-  } catch (e) {
-    console.error('saveQuote error:', e);
-    return { success: false };
-  }
+export async function createCustomerQuote(customerId:number,data:Partial<SktQuote>,items:SktQuoteItem[]) {
+ const user=await getPortalUser();if(!user?.can('spektrotek.teklifler')||!user.firmalar.includes('Spektrotek'))throw new Error('Yetkiniz yok.');
+ customerId=await resolveCustomerId(customerId);if(!await readCustomer(customerId))throw new Error('Müşteri bulunamadı.');
+ if(!items.length)throw new Error('En az bir teklif kalemi ekleyin.');
+ await ensureQuoteLines();const pool=await poolPromise;const tx=await pool.transaction();await tx.begin();
+ try {
+  await tx.request().query('SELECT ID FROM STeklifListe FOR UPDATE');
+  const result=await tx.request().input('Prefix',`${new Date().getFullYear()}%`).query('SELECT MAX(TeklifNo) AS MaxNo FROM STeklifListe WHERE CAST(TeklifNo AS VARCHAR) LIKE @Prefix');
+  const number=Number(result.recordset[0].MaxNo||`${new Date().getFullYear()}0000`)+1;
+  const inserted=await tx.request().input('No',number).input('Customer',customerId).input('User',Number(user.userId)).query(`INSERT INTO STeklifListe (TeklifNo,Rev,FirmaID,Tarih,YetkiliID,GenelDurum,Durum) OUTPUT INSERTED.ID VALUES (@No,0,@Customer,GETDATE(),@User,'Hazırlanıyor','Aktif')`);
+  const id=String(inserted.recordset[0].ID);await writeQuoteLines(tx,id,{...data,notes:data.notes ?? DEFAULT_QUOTE_NOTES},items);await tx.commit();revalidatePath('/laboratuvar/spektrotek/teklifler');return {quoteId:id};
+ }catch(error){await tx.rollback();throw error;}
 }
 
 export async function createRevision(currentQuoteId: string) {
   try {
+    await ensureQuoteLines();
     const pool = await poolPromise;
     const transaction = await pool.transaction();
     await transaction.begin();
@@ -372,12 +359,13 @@ export async function createRevision(currentQuoteId: string) {
         .query(`SELECT * FROM STeklifDetay WHERE TeklifID=@oldId`);
 
       for (const item of itemsResult.recordset) {
-        await transaction.request()
+        const newLine = await transaction.request()
           .input('newId', newId).input('stokId', item.StokID).input('stokDurumu', item.StokDurumu)
           .input('miktar', item.Miktar).input('birim', item.Birim).input('fiyat', item.Fiyat)
           .input('kdv', item.KDV).input('tutar', item.Tutar).input('kdvTutar', item.KDVTutar).input('gTutar', item.GTutar)
-          .query(`INSERT INTO STeklifDetay (TeklifID, StokID, StokDurumu, Miktar, Birim, Fiyat, KDV, Tutar, KDVTutar, GTutar)
+          .query(`INSERT INTO STeklifDetay (TeklifID, StokID, StokDurumu, Miktar, Birim, Fiyat, KDV, Tutar, KDVTutar, GTutar) OUTPUT INSERTED.ID
                   VALUES (@newId, @stokId, @stokDurumu, @miktar, @birim, @fiyat, @kdv, @tutar, @kdvTutar, @gTutar)`);
+        await transaction.request().input('Old',item.ID).input('New',newLine.recordset[0].ID).input('Quote',newId).query('INSERT INTO ng_skt_quote_line (DetailID,QuoteID,Name,Code,Brand,CatalogID,Note) SELECT @New,@Quote,Name,Code,Brand,CatalogID,Note FROM ng_skt_quote_line WHERE DetailID=@Old');
       }
 
       await transaction.request().input('id', currentQuoteId)
@@ -419,7 +407,7 @@ export async function createQuoteFromRequest(requestId: string | number) {
       if (!reqResult.recordset.length) throw new Error('Request not found');
       const { FirmaID: firmaId, ID: requestDbId } = reqResult.recordset[0];
 
-      const defaultNote = `1. Ödeme yöntemimiz siparişte peşindir.\n2. Fatura tutarı, fatura tarihindeki TCMB döviz satış kurundan hesaplanır.\n3. Teslim süresi 6-8 Haftadır.`;
+      const defaultNote = DEFAULT_QUOTE_NOTES;
 
       const insertResult = await transaction.request()
         .input('teklifNo', newQuoteNo).input('talepNo', requestDbId)

@@ -33,6 +33,13 @@ export const REQUEST_FORM_CSS = String.raw`
 .kys-request-form-table .kys-request-form-numeric { text-align: right; }
 .kys-request-form-notes { margin: 20px 0; }
 .kys-request-form-notes p { min-height: 40px; padding: 12px; border: 1px solid #d2d2d7; font-size: 11px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kys-request-form-totals { margin: 20px 0 20px auto; width: min(340px,100%); padding: 14px 18px; border: 1px solid #d2d2d7; break-inside: avoid; font-size: 11px; }
+.kys-request-form-totals dl { margin: 0; display: grid; gap: 10px; }
+.kys-request-form-totals dl > div { display: flex; justify-content: space-between; gap: 24px; }
+.kys-request-form-totals dt { color: #6e6e73; }
+.kys-request-form-totals dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.kys-request-form-totals .kys-request-form-grandTotal { border-top: 1px solid #d2d2d7; padding-top: 12px; margin-top: 2px; font-weight: 700; }
+.kys-request-form-grandTotal dt { color: #1d1d1f; }
 .kys-request-form-signatures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 30px; border: 1px solid #d2d2d7; break-inside: avoid; }
 .kys-request-form-signatures div { min-height: 95px; padding: 12px; border-right: 1px solid #d2d2d7; }
 .kys-request-form-signatures div:last-child { border-right: 0; }

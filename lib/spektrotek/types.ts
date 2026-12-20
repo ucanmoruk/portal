@@ -1,4 +1,6 @@
 export interface SktCustomer {
+  requestCount?: number;
+  openBalance?: number | null;
   id: string;
   name: string;
   type: string;
@@ -44,6 +46,8 @@ export interface SktRequest {
 }
 
 export interface SktQuoteItem {
+  catalogId?: number;
+  note?: string;
   id: string;
   quoteId: string;
   productId: number;

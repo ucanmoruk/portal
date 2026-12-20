@@ -1,3 +1,5 @@
+import { readCustomerBalances } from './customerBalance';
+import { resolveCustomerId } from './customerAliases';
 import poolPromise, { cosmoPool } from '@/lib/db';
 import { isNeonMigrated } from '@/lib/neonMigrationState';
 import { hasMysqlConfig } from '@/lib/mysqlCompat';
@@ -83,6 +85,7 @@ export async function syncRequestCustomers() {
 
 export async function readCustomerWorkspace(id: number) {
   await ensureCustomerWorkspace();
+  id = await resolveCustomerId(id);
   const customer = await readCustomer(id);
   if (!customer) throw new Error('Spektrotek müşterisi bulunamadı.');
   const root = await poolPromise, crm = await cosmoPool;
@@ -91,20 +94,22 @@ export async function readCustomerWorkspace(id: number) {
   if (ids.some(n => !Number.isSafeInteger(n) || n <= 0)) throw new Error('Geçersiz firma bağlantısı.');
   const orderIds = links.filter(r => r.SourceKey.startsWith('kys:')).map(r => Number(r.SourceKey.split(':')[1])).filter(n => Number.isSafeInteger(n) && n > 0);
   const inIds = ids.join(',');
-  const [requests, quotes, orders, services] = await Promise.all([
+  const [requests, quotes, orders, services, balances] = await Promise.all([
     root.request().query(`SELECT TalepNo,ID,Kaynak,Detay,Tarih,Durum FROM STalepListe WHERE FirmaID IN (${inIds}) ORDER BY Tarih DESC,ID DESC`),
     root.request().query(`SELECT ID,TeklifNo,Tarih,GenelDurum,Toplam,ParaBirimi FROM STeklifListe WHERE FirmaID IN (${inIds}) AND Durum='Aktif' ORDER BY Tarih DESC,ID DESC`),
     crm.request().query(`SELECT t.ID,t.TalepNo,t.FirmaAdi,t.Durum,t.OlusturmaTarihi,
       COALESCE(f.Fatura_No,t.SiparisFaturaNo) AS FaturaNo, COALESCE(f.Toplam,t.SiparisFaturaTutari) AS FaturaTutari,
-      COALESCE(f.VadeTarihi,t.SiparisVade) AS Vade,t.SiparisFaturaID
+      COALESCE(f.VadeTarihi,t.SiparisVade) AS Vade,t.SiparisFaturaID,
+      COALESCE((SELECT TOP 1 o.Odeme_Durumu FROM Odeme o WHERE o.Fatura_ID=f.ID AND ISNULL(o.Odeme_Durumu,'')<>'Proforma' ORDER BY o.ID DESC),(SELECT TOP 1 o.Odeme_Durumu FROM Odeme o WHERE o.Evrak_No=f.ProformaNo AND o.Fatura_ID IS NULL AND ISNULL(o.Odeme_Durumu,'')<>'Proforma' ORDER BY o.ID DESC),t.OdemeDurumu,'Ödeme Bekliyor') AS OdemeDurumu
       FROM KysTalep t LEFT JOIN Fatura f ON f.ID=t.SiparisFaturaID AND f.Durum='Aktif'
       WHERE t.Seri='Spektrotek' AND t.TalepTuru='Sipariş' AND t.Durum<>'Silindi' AND ${orderIds.length ? `t.ID IN (${orderIds.join(',')})` : '1=0'} ORDER BY t.ID DESC`),
     crm.request().input('ID', id).query('SELECT * FROM SktCrmService WHERE CustomerID=@ID ORDER BY ReportDate DESC,ID DESC'),
+    readCustomerBalances(),
   ]);
   const ownOrders: Row[] = orders.recordset;
   const completed = ownOrders.filter(r => r.Durum === 'Tamamlandı').map(r => Number(r.ID));
   const purchases: Row[] = completed.length ? (await crm.request().query(`SELECT k.ID,k.MalzemeAdi,k.Kod,k.Marka,k.Miktar,k.Birim,t.TalepNo,t.OlusturmaTarihi FROM KysTalepKalem k JOIN KysTalep t ON t.ID=k.TalepID WHERE t.Seri='Spektrotek' AND t.Durum='Tamamlandı' AND t.ID IN (${completed.join(',')}) ORDER BY t.ID DESC,k.ID`)).recordset : [];
-  return { customer, requests: requests.recordset as Row[], quotes: quotes.recordset as Row[], orders: ownOrders,
+  return { customer: {...customer, openBalance:balances.get(id) ?? (balances.has(id) ? null : 0)}, requests: requests.recordset as Row[], quotes: quotes.recordset as Row[], orders: ownOrders,
     invoices: ownOrders.filter(r => r.FaturaNo), services: services.recordset as Row[], purchases };
 }
 export async function saveService(id: number, body: Row, userId: string) {

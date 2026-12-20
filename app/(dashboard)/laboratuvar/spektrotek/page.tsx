@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
+import dashboard from '../../page.module.css';
 import { getDashboardStats } from '@/lib/spektrotek/dashboardActions';
 import styles from './spektrotek.module.css';
 
@@ -26,56 +28,45 @@ export default async function SpektrotekDashboard({
   };
 
   return (
-    <div className={styles.page}>
-      {/* Header */}
-      <div className={styles.header}>
-        <div>
-          <h1 className={styles.title}>Spektrotek — Özet Panel</h1>
-          <p className={styles.subtitle}>{selectedYear} yılı performans özeti</p>
+    <div className={`${dashboard.page} ${styles.dashboardPage}`}>
+      <div className={dashboard.heroGrid}>
+        <div className={dashboard.welcomeBanner}>
+          <div>
+            <span className={dashboard.eyebrow}>Spektrotek · Operasyon merkezi</span>
+            <h1 className={dashboard.welcomeTitle}>Genel bakış</h1>
+            <p className={dashboard.welcomeSubtitle}>Talepler, teklifler ve satış performansını tek ekrandan izleyin.</p>
+          </div>
+          <span className={dashboard.welcomeBadge}>{selectedYear} yılı</span>
         </div>
-        <div className={styles.yearPicker}>
-          {[currentYear, currentYear - 1].map(y => (
-            <Link
-              key={y}
-              href={`/laboratuvar/spektrotek?year=${y}`}
-              className={`${styles.yearBtn} ${selectedYear === y ? styles.yearBtnActive : ''}`}
-            >
-              {y}
-            </Link>
-          ))}
+        <div className={dashboard.commandPanel}>
+          <span className={dashboard.commandLabel}>Rapor dönemi</span>
+          <strong>{selectedYear}</strong>
+          <div className={styles.yearPicker} aria-label="Rapor yılı">
+            {[currentYear, currentYear - 1].map(year => <Link key={year} href={`/laboratuvar/spektrotek?year=${year}`} aria-current={selectedYear === year ? 'page' : undefined} className={`${styles.yearBtn} ${selectedYear === year ? styles.yearBtnActive : ''}`}>{year}</Link>)}
+          </div>
         </div>
       </div>
 
-      {/* Metrikler */}
-      <div className={styles.metrics}>
-        <div className={`${styles.metricCard} ${styles.metricBlue}`}>
-          <span className={styles.metricLabel}>Yeni Talepler</span>
-          <span className={styles.metricValue}>{stats.newRequestsCount}</span>
-          <span className={styles.metricHint}>Açılmayı bekleyen</span>
-        </div>
-        <div className={`${styles.metricCard} ${styles.metricAmber}`}>
-          <span className={styles.metricLabel}>Teklif İletilenler</span>
-          <span className={styles.metricValue}>{stats.quoteSentCount}</span>
-          <span className={styles.metricHint}>Cevap bekleyen</span>
-        </div>
-        <div className={`${styles.metricCard} ${styles.metricGreen}`}>
-          <span className={styles.metricLabel}>Onaylanan Teklifler</span>
-          <span className={styles.metricValue}>{stats.approvedQuotesCount}</span>
-          <span className={styles.metricHint}>Toplam adet</span>
-        </div>
-        <div className={`${styles.metricCard} ${styles.metricGradient}`}>
-          <span className={styles.metricLabel}>Toplam Satış (TRY)</span>
-          <span className={styles.metricValue}>{fmt(stats.totalApprovedValueTRY)}</span>
-          <span className={styles.metricHint}>
-            USD {stats.rates?.USD?.toFixed(2)} · EUR {stats.rates?.EUR?.toFixed(2)}
-          </span>
-        </div>
+      <div className={dashboard.statsGrid}>
+        {[
+          {label:'Yeni talepler',value:stats.newRequestsCount,hint:'Açılmayı bekleyen',color:'#0071e3'},
+          {label:'Teklif iletilenler',value:stats.quoteSentCount,hint:'Cevap bekleyen',color:'#ff9f0a'},
+          {label:'Onaylanan teklifler',value:stats.approvedQuotesCount,hint:'Toplam adet',color:'#30d158'},
+          {label:'Toplam satış (TRY)',value:fmt(stats.totalApprovedValueTRY),hint:`USD ${stats.rates?.USD?.toFixed(2)} · EUR ${stats.rates?.EUR?.toFixed(2)}`,color:'#af52de'},
+        ].map(stat => <div key={stat.label} className={dashboard.statCard} style={{'--stat-color':stat.color} as CSSProperties}>
+          <div className={dashboard.statIcon} style={{background:`${stat.color}15`,color:stat.color}}>#</div>
+          <div className={`${dashboard.statBody} ${styles.statBody}`}>
+            <span className={dashboard.statValue}>{stat.value}</span>
+            <span className={dashboard.statLabel}>{stat.label}</span>
+            <span className={dashboard.statSub}>{stat.hint}</span>
+          </div>
+        </div>)}
       </div>
 
       {/* Alt satır */}
       <div className={styles.grid2}>
         {/* Son Aktiviteler */}
-        <div className={styles.card}>
+        <div className={styles.contentCard}>
           <div className={styles.cardHeader}>
             <h3 className={styles.cardTitle}>Son Aktiviteler</h3>
             <Link href="/laboratuvar/spektrotek/talepler" className={styles.cardLink}>Tümü →</Link>
@@ -107,7 +98,7 @@ export default async function SpektrotekDashboard({
 
         {/* Sağ kolon */}
         <div className={styles.rightCol}>
-          <div className={styles.card}>
+          <div className={styles.contentCard}>
             <div className={styles.cardHeader}>
               <h3 className={styles.cardTitle}>En Çok Satan Ürünler</h3>
             </div>
@@ -135,7 +126,7 @@ export default async function SpektrotekDashboard({
             )}
           </div>
 
-          <div className={styles.card}>
+          <div className={styles.contentCard}>
             <div className={styles.cardHeader}>
               <h3 className={styles.cardTitle}>En Yüksek Cirolu Satışlar</h3>
             </div>
@@ -163,7 +154,7 @@ export default async function SpektrotekDashboard({
       </div>
 
       {/* Aylık Grafik */}
-      <div className={styles.card}>
+      <div className={styles.contentCard}>
         <div className={styles.cardHeader}>
           <h3 className={styles.cardTitle}>Aylık Talep Grafiği</h3>
         </div>

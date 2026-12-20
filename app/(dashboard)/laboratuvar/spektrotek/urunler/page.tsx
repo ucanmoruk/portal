@@ -1,4 +1,5 @@
 'use client';
+import ListPagination from '../_components/ListPagination';
 
 import { useState, useEffect, useCallback } from 'react';
 import { Search, Plus, Edit, Trash2 } from 'lucide-react';
@@ -70,29 +71,45 @@ export default function SpektrotekUrunler() {
       <div className={styles.pageHeader}>
         <div>
           <h1 className={styles.title}>Ürünler</h1>
-          <p className={styles.subtitle}>Spektrotek ürün kataloğu</p>
+          <p className={styles.subtitle}>Ürün, stok ve fiyat bilgilerini güncel tutun.</p>
         </div>
-        <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={openCreate}><Plus size={15} /> Yeni Ürün</button>
+
       </div>
 
-      <div className={styles.card}>
-        <div className={styles.toolbar}>
-          <div className={styles.searchBox}>
+      <div className={styles.toolbar}>
+        <div className={styles.toolbarLeft}><div className={styles.searchBox}>
             <Search size={15} color="var(--color-text-tertiary)" />
             <input className={styles.searchInput} placeholder="Ürün adı, kodu veya marka ara..." value={search} onChange={e => setSearch(e.target.value)} />
-          </div>
+          </div></div>
+        <div className={styles.toolbarRight}>
+          <span className={styles.listMeta}>{total.toLocaleString('tr-TR')} kayıt</span>
           <select className={styles.filterSelect} value={categoryFilter} onChange={e => { setCategoryFilter(e.target.value); setPage(1); }}>
             <option value="">Tüm Kategoriler</option>
             {categories.map(c => <option key={c}>{c}</option>)}
           </select>
-          <select className={styles.filterSelect} value={brandFilter} onChange={e => { setBrandFilter(e.target.value); setPage(1); }}>
+<select className={styles.filterSelect} value={brandFilter} onChange={e => { setBrandFilter(e.target.value); setPage(1); }}>
             <option value="">Tüm Markalar</option>
             {brands.map(b => <option key={b}>{b}</option>)}
           </select>
+          <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={openCreate}><Plus size={15} /> Yeni Ürün</button>
         </div>
+      </div>
+
+      <div className={`${styles.card} ${styles.listCard}`}>
+
 
         <div className={styles.overflowX}>
           <table className={styles.table}>
+            <colgroup>
+              <col style={{ width: '13%' }}/>
+              <col style={{ width: '26%' }}/>
+              <col style={{ width: '16%' }}/>
+              <col style={{ width: '12%' }}/>
+              <col style={{ width: '8%' }}/>
+              <col style={{ width: '11%' }}/>
+              <col style={{ width: '5%' }}/>
+              <col style={{ width: '9%' }}/>
+            </colgroup>
             <thead>
               <tr>
                 <th>Kod</th>
@@ -102,7 +119,7 @@ export default function SpektrotekUrunler() {
                 <th>Stok</th>
                 <th>Fiyat</th>
                 <th>KDV</th>
-                <th style={{ width: 80 }}>İşlem</th>
+                <th>İşlem</th>
               </tr>
             </thead>
             <tbody>
@@ -121,8 +138,8 @@ export default function SpektrotekUrunler() {
                   <td style={{ fontSize: '0.8rem' }}>{p.vat != null ? `%${p.vat}` : '—'}</td>
                   <td>
                     <div style={{ display: 'flex', gap: 4 }}>
-                      <button className={`${styles.btn} ${styles.btnSm}`} onClick={() => openEdit(p)}><Edit size={13} /></button>
-                      <button className={`${styles.btn} ${styles.btnSm} ${styles.btnDanger}`} onClick={() => handleDelete(p.id)}><Trash2 size={13} /></button>
+                      <button title="Düzenle" aria-label="Düzenle" className={styles.iconBtn} onClick={() => openEdit(p)}><Edit size={13} /></button>
+                      <button className={`${styles.iconBtn} ${styles.iconDanger}`} onClick={() => handleDelete(p.id)}><Trash2 size={13} /></button>
                     </div>
                   </td>
                 </tr>
@@ -131,13 +148,7 @@ export default function SpektrotekUrunler() {
           </table>
         </div>
 
-        <div className={styles.pagination}>
-          <span className={styles.paginationInfo}>Toplam {total} kayıt · Sayfa {page}/{totalPages || 1}</span>
-          <div className={styles.paginationBtns}>
-            <button className={`${styles.btn} ${styles.btnSm} ${page === 1 ? styles.btnDisabled : ''}`} onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Önceki</button>
-            <button className={`${styles.btn} ${styles.btnSm} ${page >= totalPages ? styles.btnDisabled : ''}`} onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>Sonraki</button>
-          </div>
-        </div>
+        <ListPagination className={styles.pagination} page={page} totalPages={totalPages} total={total} onPageChange={setPage} />
       </div>
 
       {modalOpen && (
@@ -145,7 +156,7 @@ export default function SpektrotekUrunler() {
           <div className={styles.modal}>
             <div className={styles.modalHeader}>
               <h2 className={styles.modalTitle}>{editingId ? 'Ürünü Düzenle' : 'Yeni Ürün'}</h2>
-              <button className={styles.modalClose} onClick={() => setModalOpen(false)}>×</button>
+              <button aria-label="Kapat" className={styles.modalClose} onClick={() => setModalOpen(false)}>×</button>
             </div>
             <form onSubmit={handleSave} className={styles.formGrid2}>
               <div className={`${styles.formGroup} ${styles.fullSpan}`}>

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "@/app/styles/table.module.css";
 import kys from "../kys.module.css";
 import OrderInvoiceForm from "./OrderInvoiceForm";
-import KysStockPicker from "./KysStockPicker";
+import KysRequestFields from "./KysRequestFields";
 import { KYS_REQUEST_TYPES } from "@/lib/kysRequestRules";
 import { ODEME_DURUMLARI } from "@/lib/faturaConstants";
 
@@ -127,26 +127,6 @@ export default function TalepListesiClient({ordersOnly=false}:{ordersOnly?:boole
 
   useEffect(() => { fetchRows(); }, [fetchRows]);
 
-  function updateItem(index: number, key: keyof typeof emptyItem, value: string) {
-    setForm(f => ({ ...f, kalemler: f.kalemler.map((item, i) => i === index ? { ...item, [key]: value } : item) }));
-  }
-
-  function pickStock(index: number, stock: Stock|null) {
-    const stockId=stock?String(stock.id):"";
-    setForm(f => {
-      const items = [...f.kalemler];
-      items[index] = {
-        ...items[index],
-        stokId: stockId,
-        kod: stock?.kod || items[index].kod,
-        malzemeAdi: stock?.ad || items[index].malzemeAdi,
-        birim: stock?.birim || items[index].birim,
-        ozellik: stock?.ozellik || items[index].ozellik,
-      };
-      return { ...f, kalemler: items };
-    });
-  }
-
   async function save() {
     if(saving)return;
     setSaving(true);
@@ -245,26 +225,7 @@ export default function TalepListesiClient({ordersOnly=false}:{ordersOnly?:boole
             <div className={styles.modalHeader}><h2 id="request-title">{["Spektrotek", "Root"].includes(newSeries) ? `${newSeries} talebi oluştur` : "Yeni talep oluştur"}</h2><button className={styles.modalClose} aria-label="Kapat" disabled={saving} onClick={() => setModalOpen(false)}>×</button></div>
             <div className={styles.modalBody}>{newSeries === "Root" && <Image src="/root-logo.png" alt="Root Kozmetik A.Ş." width={1250} height={975} unoptimized style={{width:100,height:"auto",marginBottom:16}} />}
               {formError && <div role="alert" className={styles.formError}>{formError}</div>}
-              {["Spektrotek", "Root"].includes(newSeries) ? <div className={kys.spektrotekHeader} style={{marginBottom:18}}><div className={styles.formGroup}><label htmlFor="spektrotek-type">Talep türü</label><select id="spektrotek-type" value={form.talepTuru} onChange={e=>setForm(f=>({...f,talepTuru:e.target.value,kalemler:e.target.value === "Sipariş" ? f.kalemler : f.kalemler.map(item=>({...item,stokId:""}))}))}><option>Satın Alma</option><option>Sipariş</option></select></div><div className={styles.formGroup}><label htmlFor="request-company">Firma adı</label><input id="request-company" maxLength={220} value={form.firmaAdi} onChange={e=>setForm(f=>({...f,firmaAdi:e.target.value}))} /></div></div> : (              <div className={styles.formGroup} style={{ maxWidth: 280, marginBottom: 18 }}><label htmlFor="request-type">Talep türü</label><select id="request-type" value={form.talepTuru} onChange={e => setForm(f => ({ ...f, talepTuru: e.target.value }))}>{KYS_REQUEST_TYPES.map(type => <option key={type}>{type}</option>)}</select></div>)}
-              <div className={kys.requestItems}>
-                {form.kalemler.map((item, index) => (
-                  <details key={index} open={index === form.kalemler.length - 1} className={kys.requestItem}>
-                    <summary>Kalem {index + 1} · {item.malzemeAdi || "Yeni kalem"} · {item.miktar} {item.birim}</summary>
-                    <div className={kys.requestItemGrid}>
-                      {(!["Spektrotek", "Root"].includes(newSeries) || form.talepTuru === "Sipariş") && <div className={`${styles.formGroup} ${kys.itemStock}`}><label>{form.talepTuru === "Sipariş" ? "Stok kodu / adı (yoksa manuel girin)" : "Stok kodu / adı ara"}</label><KysStockPicker productsOnly={["Spektrotek", "Root"].includes(newSeries)} value={item.stokId ? `${item.kod} — ${item.malzemeAdi}` : ""} onPick={stock => pickStock(index, stock)} /></div>}
-                      <div className={`${styles.formGroup} ${kys.itemCode}`}><label htmlFor={`item-code-${index}`}>Kod</label><input id={`item-code-${index}`} value={item.kod} onChange={e => updateItem(index, "kod", e.target.value)} /></div>
-                      <div className={`${styles.formGroup} ${kys.itemName}`}><label htmlFor={`item-name-${index}`}>Malzeme / hizmet adı</label><input id={`item-name-${index}`} value={item.malzemeAdi} onChange={e => updateItem(index, "malzemeAdi", e.target.value)} /></div>
-                      <div className={`${styles.formGroup} ${kys.itemQuantity}`}><label htmlFor={`item-quantity-${index}`}>Miktar</label><input id={`item-quantity-${index}`} inputMode="decimal" value={item.miktar} onChange={e => updateItem(index, "miktar", e.target.value)} /></div>
-                      <div className={`${styles.formGroup} ${kys.itemUnit}`}><label htmlFor={`item-unit-${index}`}>Birim</label><input id={`item-unit-${index}`} readOnly={!!item.stokId} title={item.stokId ? "Stok kartı birimi" : undefined} value={item.birim} onChange={e => updateItem(index, "birim", e.target.value)} /></div>
-                      <div className={`${styles.formGroup} ${kys.itemFeature}`}><label htmlFor={`item-feature-${index}`}>Özellik</label><textarea id={`item-feature-${index}`} rows={2} value={item.ozellik} onChange={e => updateItem(index, "ozellik", e.target.value)} /></div>
-                    </div>
-                    {form.kalemler.length > 1 && <button className={styles.cancelBtn} type="button" onClick={() => setForm(f => ({ ...f, kalemler: f.kalemler.filter((_, i) => i !== index) }))}>Kalemi kaldır</button>}
-                  </details>
-                ))}
-                <button className={styles.cancelBtn} type="button" onClick={() => setForm(f => ({ ...f, kalemler: [...f.kalemler, { ...emptyItem }] }))}>+ Kalem ekle</button>
-              </div>
-              {form.talepTuru === "Cihaz" && <div className={styles.formGroup} style={{ marginTop: 18 }}><label htmlFor="request-spec">Teknik şartname</label><textarea id="request-spec" rows={4} value={form.teknikSartname} onChange={e => setForm(f => ({ ...f, teknikSartname: e.target.value }))} /></div>}
-              <div className={styles.formGroup} style={{ marginTop: 18 }}><label htmlFor="request-notes">Not</label><textarea id="request-notes" rows={3} value={form.notlar} onChange={e => setForm(f => ({ ...f, notlar: e.target.value }))} placeholder="Talebin tamamı için açıklama veya teslimat notu…" /></div>
+              <KysRequestFields form={form} setForm={setForm} series={newSeries} />
             </div>
             <div className={styles.modalFooter}><button className={styles.cancelBtn} disabled={saving} onClick={() => setModalOpen(false)}>Vazgeç</button><button className={styles.saveBtn} disabled={saving} onClick={save}>{saving ? "Oluşturuluyor…" : "Talep oluştur"}</button></div>
           </div>

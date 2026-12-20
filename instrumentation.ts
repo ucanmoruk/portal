@@ -13,5 +13,7 @@ export async function register() {
     startPaymentReportWorker();
     const { startKysTelegramWorker } = await import("./lib/kysTelegramWorker");
     startKysTelegramWorker();
+    const { startKysCalendarWorker } = await import("./lib/kysCalendarWorker");
+    startKysCalendarWorker();
   }
 }

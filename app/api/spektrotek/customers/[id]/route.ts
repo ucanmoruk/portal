@@ -21,18 +21,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const user = await authorize();
   if (!user) return Response.json({ error: 'Yetkiniz yok.' }, { status: 403 });
   if (request.headers.get('origin') !== new URL(request.url).origin) return Response.json({ error: 'Geçersiz istek kaynağı.' }, { status: 403 });
-  const id = Number((await params).id);
+  let id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0) return Response.json({ error: 'Geçersiz müşteri.' }, { status: 400 });
   try {
     const body = await request.json();
     const workspace = await readCustomerWorkspace(id);
+    id = Number(workspace.customer.id);
     const permissions: Record<string, string> = { request: 'spektrotek.talepler', quote: 'spektrotek.teklifler', order: 'laboratuvar.kys.talep-listesi', service: 'spektrotek.servis' };
     if (!permissions[body.kind] || !user.can(permissions[body.kind])) return Response.json({ error: 'Bu işlem için yetkiniz yok.' }, { status: 403 });
     if (body.kind === 'service') { await saveService(id, body, user.userId); return Response.json({ ok: true }); }
     if (body.kind === 'order') {
       const orderId = await createKysRequest({ seri: 'Spektrotek', firmaAdi: workspace.customer.name, talepTuru: 'Sipariş',
-        olusturanId: user.userId, olusturanAd: user.userName, notlar: String(body.description || '').slice(0, 10000),
-        kalemler: Array.isArray(body.items) ? body.items.map((r: { name?: string; quantity?: number; code?: string }) => ({ malzemeAdi: String(r.name || '').slice(0,220), miktar: Number(r.quantity), birim: 'Adet', kod: String(r.code || '').slice(0,80) })) : [],
+        olusturanId: user.userId, olusturanAd: user.userName, notlar: String(body.order?.notlar || '').slice(0, 10000), teknikSartname:String(body.order?.teknikSartname||'').slice(0,10000),
+        kalemler: Array.isArray(body.order?.kalemler) ? body.order.kalemler.map((r: { stokId?:string;malzemeAdi?:string;miktar?:string;kod?:string;birim?:string;ozellik?:string }) => ({ stokId:r.stokId?Number(r.stokId):null, malzemeAdi:String(r.malzemeAdi||'').slice(0,220),miktar:r.miktar||'',kod:String(r.kod||'').slice(0,80),birim:String(r.birim||'Adet').slice(0,40),ozellik:String(r.ozellik||'').slice(0,4000) })) : [],
       });
       await (await cosmoPool).request().input('Key', `kys:${orderId}`).input('Customer', id)
         .query('INSERT INTO SktCrmLink (SourceKey,CustomerID) VALUES (@Key,@Customer)');

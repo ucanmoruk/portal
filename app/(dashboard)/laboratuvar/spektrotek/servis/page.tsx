@@ -56,21 +56,44 @@ export default function SpektrotekServis() {
       <div className={styles.pageHeader}>
         <div>
           <h1 className={styles.title}>Servis</h1>
-          <p className={styles.subtitle}>Spektrotek servis talepleri</p>
+          <p className={styles.subtitle}>Teknik destek, bakım ve onarım süreçlerini yönetin.</p>
         </div>
-        <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={openCreate}><Plus size={15} /> Yeni Talep</button>
+
       </div>
 
-      <div className={styles.card}>
+      <div className={styles.summaryStrip} aria-label="Servis özeti">
+        <span><strong>{tickets.length}</strong> Toplam kayıt</span>
+        <span><strong>{tickets.filter(t => t.status === 'Açık').length}</strong> Açık talep</span>
+        <span><strong>{tickets.filter(t => t.status === 'İşlemde' || t.status === 'Parça Bekliyor').length}</strong> Devam eden</span>
+        <span><strong>{tickets.filter(t => t.status === 'Kapalı').length}</strong> Tamamlanan</span>
+      </div>
+
+      <div className={styles.toolbar}>
+        <div className={styles.toolbarLeft}></div>
+        <div className={styles.toolbarRight}>
+          <span className={styles.listMeta}>{tickets.length.toLocaleString('tr-TR')} kayıt</span>
+
+          <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={openCreate}><Plus size={15} /> Yeni Talep</button>
+        </div>
+      </div>
+
+      <div className={`${styles.card} ${styles.listCard}`}>
         <div className={styles.overflowX}>
           <table className={styles.table}>
+            <colgroup>
+              <col style={{ width: '3%' }}/>
+              <col style={{ width: '14%' }}/>
+              <col style={{ width: '49%' }}/>
+              <col style={{ width: '24%' }}/>
+              <col style={{ width: '10%' }}/>
+            </colgroup>
             <thead>
               <tr>
-                <th style={{ width: 16 }}></th>
-                <th style={{ width: 90 }}>Tarih</th>
+                <th></th>
+                <th>Tarih</th>
                 <th>Konu</th>
-                <th style={{ width: 140 }}>Durum</th>
-                <th style={{ width: 80 }}>İşlem</th>
+                <th>Durum</th>
+                <th>İşlem</th>
               </tr>
             </thead>
             <tbody>
@@ -96,8 +119,8 @@ export default function SpektrotekServis() {
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: 4 }}>
-                      <button className={`${styles.btn} ${styles.btnSm}`} onClick={() => openEdit(t)}><Edit size={13} /></button>
-                      <button className={`${styles.btn} ${styles.btnSm} ${styles.btnDanger}`}
+                      <button title="Düzenle" aria-label="Düzenle" className={styles.iconBtn} onClick={() => openEdit(t)}><Edit size={13} /></button>
+                      <button title="Sil" aria-label="Sil" className={`${styles.iconBtn} ${styles.iconDanger}`}
                         onClick={() => setTickets(prev => prev.filter(x => x.id !== t.id))}><Trash2 size={13} /></button>
                     </div>
                   </td>
@@ -113,7 +136,7 @@ export default function SpektrotekServis() {
           <div className={styles.modal}>
             <div className={styles.modalHeader}>
               <h2 className={styles.modalTitle}>{editingId ? 'Servis Düzenle' : 'Yeni Servis Talebi'}</h2>
-              <button className={styles.modalClose} onClick={() => setModalOpen(false)}>×</button>
+              <button aria-label="Kapat" className={styles.modalClose} onClick={() => setModalOpen(false)}>×</button>
             </div>
             <form onSubmit={handleSave} className={styles.formGrid2}>
               <div className={styles.formGroup}>
