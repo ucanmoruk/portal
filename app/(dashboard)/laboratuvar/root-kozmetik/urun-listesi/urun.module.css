@@ -1,0 +1,245 @@
+/* Root Kozmetik — Ürün Listesi (liste + detay) */
+
+.clickRow { cursor: pointer; }
+
+.thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: #fff;
+  border: 1px solid var(--color-border-light);
+  display: block;
+}
+.thumbEmpty {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.geri {
+  display: inline-block;
+  font-size: 0.82rem;
+  color: var(--color-accent);
+  text-decoration: none;
+  margin-bottom: 6px;
+}
+.geri:hover { text-decoration: underline; }
+
+.bilgiBar {
+  background: var(--color-success-light);
+  color: #248a3d;
+  border-radius: var(--radius-sm);
+  padding: 9px 13px;
+  font-size: 0.82rem;
+}
+
+.ikiKolon {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 20px;
+}
+@media (max-width: 900px) { .ikiKolon { grid-template-columns: 1fr; } }
+
+.kart {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.kartBaslik {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  letter-spacing: -0.2px;
+  margin: 0;
+}
+.kartUst {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.kartAlt {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+}
+.aciklama {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  margin: 4px 0 0;
+  max-width: 560px;
+}
+
+.anaKutu {
+  flex: 1;
+  min-height: 220px;
+  border-radius: var(--radius-md);
+  background: #fff;
+  border: 1px dashed var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-tertiary);
+  font-size: 0.85rem;
+  overflow: hidden;
+}
+.anaKutu img { max-width: 100%; max-height: 300px; object-fit: contain; }
+
+.kontroller {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.kontrol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+.kontrol input[type="color"] {
+  width: 30px;
+  height: 26px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 1px;
+  background: none;
+  cursor: pointer;
+}
+.kontrol input[type="range"] { width: 90px; }
+
+.slotlar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 1100px) { .slotlar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.slot { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.slotGorsel {
+  position: relative;
+  width: 100%;
+  max-height: 360px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--color-text-tertiary);
+  font-size: 0.8rem;
+}
+.slotGorsel img { width: 100%; height: 100%; object-fit: contain; }
+.etiket, .etiketYeni {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--color-text-secondary);
+}
+.etiketYeni { background: var(--color-warning-light); color: #b25000; }
+
+.slotBilgi { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; }
+.slotBilgi strong { color: var(--color-text-primary); font-weight: 600; }
+.slotBilgi span { color: var(--color-text-tertiary); font-size: 0.74rem; }
+
+.slotButonlar { display: flex; gap: 6px; flex-wrap: wrap; }
+.mini, .miniAna {
+  font: inherit;
+  font-size: 0.76rem;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  text-decoration: none;
+}
+.mini:hover:not(:disabled) { background: var(--color-surface-2); }
+.miniAna { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+.miniAna:hover:not(:disabled) { background: var(--color-accent-hover); }
+.mini:disabled, .miniAna:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.editor { display: flex; flex-direction: column; gap: 14px; }
+.alanUst { display: flex; justify-content: space-between; align-items: center; }
+.kopyala {
+  font: inherit;
+  font-size: 0.74rem;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  cursor: pointer;
+  padding: 0;
+}
+.kopyala:hover { text-decoration: underline; }
+
+.uyumPanel {
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  padding: 12px 14px;
+  font-size: 0.8rem;
+}
+.uyumPanel strong { display: block; margin-bottom: 6px; color: var(--color-text-primary); }
+.uyumPanel ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.yasak { color: var(--color-danger); }
+.kanit { color: #b25000; }
+
+.formulGiris { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.8rem !important; tab-size: 24; }
+.formulOzet { display: flex; gap: 14px; font-size: 0.8rem; color: var(--color-text-secondary); flex-wrap: wrap; }
+
+.modSecici { display: inline-flex; background: var(--color-surface-2); border-radius: var(--radius-full); padding: 2px; }
+.modSecici button { font: inherit; font-size: 0.78rem; border: none; background: none; padding: 5px 12px; border-radius: var(--radius-full); color: var(--color-text-secondary); cursor: pointer; }
+.modSecici .modAktif { background: var(--color-surface); color: var(--color-text-primary); box-shadow: var(--shadow-sm); font-weight: 500; }
+
+.grup { display: flex; flex-direction: column; gap: 10px; }
+.grup + .grup { border-top: 1px solid var(--color-border-light); padding-top: 16px; }
+.grupBaslik { display: flex; align-items: baseline; gap: 10px; font-size: 0.85rem; }
+.grupBaslik strong { color: var(--color-text-primary); font-weight: 600; }
+.grupBaslik span { color: var(--color-text-tertiary); font-size: 0.76rem; }
+.slotlar5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 1200px) { .slotlar5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .slotlar5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Trendyol bölümü */
+.ince { color: var(--color-text-tertiary); font-weight: 400; font-size: 0.76rem; }
+.aramaSatir { display: flex; gap: 8px; }
+.aramaSatir input { flex: 1; min-width: 0; }
+.sonucListe {
+  display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; margin-top: 6px;
+  border: 1px solid var(--color-border-light); border-radius: var(--radius-sm); background: var(--color-surface);
+}
+.sonucListe button, .sonucListe span {
+  font: inherit; font-size: 0.8rem; text-align: left; border: none; background: none; padding: 7px 10px;
+  border-bottom: 1px solid var(--color-border-light); color: var(--color-text-primary);
+}
+.sonucListe button { cursor: pointer; }
+.sonucListe button:hover { background: var(--color-surface-2); }
+.sonucListe span { color: var(--color-text-tertiary); }
+.ozellikGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.gecersiz { border-color: #ff3b30 !important; }

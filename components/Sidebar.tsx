@@ -172,6 +172,7 @@ const navGroups: NavGroup[] = [
       { label: "Rapor Takip", href: "/laboratuvar/root-kozmetik/rapor-takip", menuKey: "laboratuvar.rapor-takip" },
       { label: "Analiz - Numune Listesi", href: "/laboratuvar/root-kozmetik/analiz-numune-listesi", menuKey: "laboratuvar.analiz-numune-listesi" },
       { label: "Teklif Listesi", href: "/laboratuvar/root-kozmetik/teklif-listesi", menuKey: "laboratuvar.root-kozmetik.teklif-listesi" },
+      { label: "Ürün Listesi", href: "/laboratuvar/root-kozmetik/urun-listesi", menuKey: "laboratuvar.root-kozmetik.urun-listesi" },
     ],
   },
   {

@@ -6,6 +6,7 @@ const PUBLIC_PATH_PREFIXES = [
   "/api/integrations/spektrotek", // kendi API anahtarı kontrolü route içinde
   "/api/auth",
   "/api/musteriler",
+  "/api/root-koz-gorsel", // Trendyol'un indirdiği ürün görselleri; HMAC imzalı adres route içinde doğrulanır
   "/rapordogrulama",
   "/api/rapor-dogrula",
   "/_next/static",
@@ -60,6 +61,6 @@ export const config = {
      * Yalnizca giris yapilmis kullanicilarin erisebilecegi rotalar korunur.
      * API istekleri oturum yoksa HTML login sayfasi yerine JSON 401 doner.
      */
-    "/((?!api/auth|api/musteriler|api/teklifler/[^/]+/onay|rapordogrulama|api/rapor-dogrula|_next/static|_next/image|favicon.ico|manifest.webmanifest|login).*)",
+    "/((?!api/auth|api/root-koz-gorsel|api/musteriler|api/teklifler/[^/]+/onay|rapordogrulama|api/rapor-dogrula|_next/static|_next/image|favicon.ico|manifest.webmanifest|login).*)",
   ],
 };
