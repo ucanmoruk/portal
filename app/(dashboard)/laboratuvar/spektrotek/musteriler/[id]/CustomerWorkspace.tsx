@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import ListPagination from '../../_components/ListPagination';
+import { serviceTypes, serviceStatuses, serviceDetails } from '@/lib/spektrotek/serviceReport';
 import { formatQuantity } from '@/lib/formatQuantity';
 import QuoteComposer from '../../_components/QuoteComposer';
 import RecordDialog,{type PreviewRecord} from '../../_components/RecordDialog';
@@ -19,7 +20,7 @@ type Kind = 'request' | 'quote' | 'order' | 'service' | 'invoice' | 'profile';
 const tabs: [Tab,string][] = [['overview','Genel bakış'],['profile','Profil'],['requests','Talepler'],['quotes','Teklifler'],['orders','Siparişler'],['services','Servis raporları'],['invoices','Faturalar']];
 const date = (v: unknown) => v ? new Date(String(v)).toLocaleDateString('tr-TR') : '—';
 const money = (v: unknown, currency = 'TRY') => `${Number(v || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
-const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' });
+const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' }).format(new Date());
 export default function CustomerWorkspace({ id, can }: { id: number; can: Record<string,boolean> }) {
   const [quoteOpen,setQuoteOpen] = useState(false);
   const [preview,setPreview] = useState<PreviewRecord|null>(null);
@@ -33,7 +34,7 @@ export default function CustomerWorkspace({ id, can }: { id: number; can: Record
   const [formError,setFormError] = useState('');
   const [query,setQuery] = useState('');
   const [page,setPage] = useState(1);
-  const [form,setForm] = useState({ subject:'',description:'',requestId:'',device:'',serial:'',workDone:'',parts:'',technician:'',date:today(),requestKey:'',orderId:'' });
+  const [form,setForm] = useState({ subject:'',description:'',requestId:'',device:'',serial:'',workDone:'',parts:'',technician:'',date:today(),requestKey:'',orderId:'',serviceType:'Arıza',status:'Tamamlandı',issue:'',recommendations:'',contact:'',location:'',nextServiceDate:'' });
   const [order,setOrder] = useState<KysRequestDraft>({firmaAdi:'',talepTuru:'Sipariş',notlar:'',teknikSartname:'',kalemler:[{...emptyRequestItem}]});
   const [items,setItems] = useState([{name:'',code:'',quantity:1}]);
   const [profile,setProfile] = useState<Data['customer'] | null>(null);
@@ -57,7 +58,7 @@ export default function CustomerWorkspace({ id, can }: { id: number; can: Record
   function open(kind:Kind) {
     if(kind==='quote'){setQuoteOpen(true);return;}
     setFormError('');setModal(kind);setProfile(data?.customer || null);
-    setForm({subject:'',description:'',requestId:'',device:'',serial:'',workDone:'',parts:'',technician:'',date:today(),requestKey:crypto.randomUUID(),orderId:''});
+    setForm({subject:'',description:'',requestId:'',device:'',serial:'',workDone:'',parts:'',technician:'',date:today(),requestKey:crypto.randomUUID(),orderId:'',serviceType:'Arıza',status:'Tamamlandı',issue:'',recommendations:'',contact:data?.customer.authorizedPerson||'',location:data?.customer.address||'',nextServiceDate:''});
     setItems([{name:'',code:'',quantity:1}]);
     setOrder({firmaAdi:data?.customer.name||'',talepTuru:'Sipariş',notlar:'',teknikSartname:'',kalemler:[{...emptyRequestItem}]});
   }
@@ -71,6 +72,7 @@ export default function CustomerWorkspace({ id, can }: { id: number; can: Record
         const res = await fetch(`/api/spektrotek/customers/${id}`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,items,order,kind:modal})});
         const result = await res.json();
         if (!res.ok) throw new Error(result.error || 'Kayıt oluşturulamadı.');
+        if (result.serviceId) setPreview({kind:'service',id:String(result.serviceId)});
         if (result.quoteId) { window.location.assign(`/laboratuvar/spektrotek/teklifler/${result.quoteId}`);return; }
       }
       const destination:Record<string,Tab> = {request:'requests',quote:'quotes',order:'orders',service:'services',profile:'profile'};
@@ -93,8 +95,8 @@ export default function CustomerWorkspace({ id, can }: { id: number; can: Record
     {kind:'invoice',label:'Fatura oluştur',permission:'spektrotek.faturalar',icon:FileText},
   ];
   const labels:Record<Kind,string> = {request:'Talep oluştur',quote:'Teklif oluştur',order:'Sipariş oluştur',service:'Servis raporu oluştur',invoice:'Fatura oluştur',profile:'Profili düzenle'};
-  const field = (key:keyof typeof form,label:string,type='text',required=false) => <div className={styles.formGroup}><label className={styles.formLabel} htmlFor={key}>{label}</label><input autoFocus={key==='subject'} id={key} className={styles.formInput} type={type} required={required} maxLength={key==='subject'?300:150} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></div>;
-  const textarea = (key:'description'|'workDone'|'parts',label:string,required=false) => <div className={`${styles.formGroup} ${styles.fullSpan}`}><label className={styles.formLabel} htmlFor={key}>{label}</label><textarea id={key} className={styles.formTextarea} required={required} maxLength={10000} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></div>;
+  const field = (key:keyof typeof form,label:string,type='text',required=false) => <div className={styles.formGroup}><label className={styles.formLabel} htmlFor={key}>{label}</label><input autoFocus={key==='subject'} id={key} className={styles.formInput} type={type} required={required} maxLength={key==='subject'||key==='device'||key==='location'?300:key==='technician'||key==='contact'?200:150} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></div>;
+  const textarea = (key:'description'|'workDone'|'parts'|'issue'|'recommendations',label:string,required=false) => <div className={`${styles.formGroup} ${styles.fullSpan}`}><label className={styles.formLabel} htmlFor={key}>{label}</label><textarea id={key} className={styles.formTextarea} required={required} maxLength={10000} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></div>;
   return <div className={styles.page}>
     <Link href="/laboratuvar/spektrotek/musteriler" className={ui.back}><ArrowLeft size={15}/> Müşteriler</Link>
     <header className={ui.hero}>
@@ -120,7 +122,7 @@ export default function CustomerWorkspace({ id, can }: { id: number; can: Record
           {tab==='requests'&&<><td><button className={styles.textLink} onClick={()=>setPreview({kind:'request',id:`db-${r.ID}`})}>#{r.TalepNo}</button></td><td>{r.Kaynak||'—'}</td><td>{date(r.Tarih)}</td><td><span className={styles.badge}>{r.Durum}</span></td></>}
           {tab==='quotes'&&<><td><button className={styles.textLink} onClick={()=>setPreview({kind:'quote',id:String(r.ID)})}>#{r.TeklifNo}</button></td><td>{date(r.Tarih)}</td><td>{money(r.Toplam,r.ParaBirimi||'TRY')}</td><td>{r.GenelDurum}</td></>}
           {tab==='orders'&&<><td><button className={styles.textLink} onClick={()=>setPreview({kind:'order',id:String(r.ID)})}>{r.TalepNo}</button></td><td>{date(r.OlusturmaTarihi)}</td><td>{r.Durum}</td><td>{r.FaturaNo||'Henüz faturalanmadı'}</td></>}
-          {tab==='services'&&<><td><button className={styles.textLink} onClick={()=>setPreview({kind:'service',id:String(r.ID),service:r})}>SR-{r.ID}</button></td><td>{r.Device}<small className={ui.small}>{r.SerialNo||'Seri no yok'}</small></td><td>{date(r.ReportDate)}</td><td><details onClick={event=>event.stopPropagation()}><summary>{String(r.WorkDone).slice(0,70)}</summary><p className={ui.pre}>{r.WorkDone}</p><p>Kullanılan parçalar: {r.Parts||'—'}</p><p>Teknisyen: {r.Technician||'—'}</p></details></td></>}
+          {tab==='services'&&<><td><button className={styles.textLink} onClick={()=>setPreview({kind:'service',id:String(r.ID),service:r})}>SR-{r.ID}</button></td><td>{r.Device}<small className={ui.small}>{r.SerialNo||'Seri no yok'}</small></td><td>{date(r.ReportDate)}<small className={ui.small}>{serviceDetails(r.DetailsJson).status}</small></td><td><details onClick={event=>event.stopPropagation()}><summary>{String(r.WorkDone).slice(0,70)}</summary><p className={ui.pre}>{r.WorkDone}</p><p>Kullanılan parçalar: {r.Parts||'—'}</p><p>Teknisyen: {r.Technician||'—'}</p></details></td></>}
           {tab==='invoices'&&<><td>{r.FaturaNo}</td><td><button className={styles.textLink} onClick={()=>setPreview({kind:'order',id:String(r.ID)})}>{r.TalepNo}</button></td><td>{date(r.Vade)}</td><td>{money(r.FaturaTutari)}</td><td><span className={`${styles.badge} ${r.OdemeDurumu==='Ödendi'?ui.paymentPaid:r.OdemeDurumu==='Kısmen Ödendi'?ui.paymentPartial:ui.paymentPending}`}>{r.OdemeDurumu || 'Ödeme Bekliyor'}</span></td></>}
         </tr>)}
         {!rows.length&&<tr><td colSpan={tab==='invoices'?5:4} className={ui.empty}>{query?'Aramanızla eşleşen kayıt yok.':'Bu müşteriye ait kayıt henüz bulunmuyor.'}</td></tr>}
@@ -128,7 +130,7 @@ export default function CustomerWorkspace({ id, can }: { id: number; can: Record
     </section>}
     {quoteOpen&&<QuoteComposer customer={c} onClose={()=>setQuoteOpen(false)} onCreated={id=>{setQuoteOpen(false);setPreview({kind:'quote',id});setTab('quotes');void load();}}/>}
     <RecordDialog key={preview?`${preview.kind}:${preview.id}`:'closed'} record={preview} onClose={()=>{setPreview(null);void load();}}/>
-    {modal&&<dialog ref={dialog} className={`${styles.modal} ${ui.dialog} ${modal==='order' ? ui.orderDialog : ''}`} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();if(!saving)setModal(null);}}><div className={styles.modalHeader}><div><h2 id="dialog-title" className={styles.modalTitle}>{labels[modal]}</h2><p className={styles.subtitle}>{c.name}</p></div><button aria-label="Kapat" className={styles.modalClose} disabled={saving} onClick={()=>setModal(null)}><X size={20}/></button></div>
+    {modal&&<dialog ref={dialog} className={`${styles.modal} ${ui.dialog} ${modal==='order'||modal==='service' ? ui.orderDialog : ''}`} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();if(!saving)setModal(null);}}><div className={styles.modalHeader}><div><h2 id="dialog-title" className={styles.modalTitle}>{labels[modal]}</h2><p className={styles.subtitle}>{c.name}</p></div><button aria-label="Kapat" className={styles.modalClose} disabled={saving} onClick={()=>setModal(null)}><X size={20}/></button></div>
       {formError&&<p role="alert" className={ui.error}>{formError}</p>}
       {modal==='invoice'?<>
         <label className={styles.formLabel} htmlFor="invoice-order">Faturalanacak sipariş</label><select id="invoice-order" className={styles.formSelect} value={form.orderId} onChange={e=>setForm({...form,orderId:e.target.value})}><option value="">Sipariş seçin</option>{data.orders.filter(r=>!r.FaturaNo).map(r=><option key={r.ID} value={r.ID}>{r.TalepNo}</option>)}</select>
@@ -143,8 +145,15 @@ export default function CustomerWorkspace({ id, can }: { id: number; can: Record
         {modal==='request'&&<>{field('subject','Talep konusu','text',true)}{textarea('description','Talep açıklaması')}</>}
         {modal==='quote'&&<div className={`${styles.formGroup} ${styles.fullSpan}`}><label htmlFor="quote-request" className={styles.formLabel}>İlgili talep</label><select id="quote-request" className={styles.formSelect} required value={form.requestId} onChange={e=>setForm({...form,requestId:e.target.value})}><option value="">Talep seçin</option>{data.requests.map(r=><option key={r.ID} value={`db-${r.ID}`}>#{r.TalepNo} · {r.Kaynak}</option>)}</select><p className={styles.subtitle}>Teklif oluşturulduktan sonra ürünleri ve fiyatları teklif ekranından düzenleyebilirsiniz.</p>{!data.requests.length&&<p>Önce bu müşteri için bir talep oluşturun.</p>}</div>}
         {modal==='order'&&<div className={styles.fullSpan}><KysRequestFields form={order} setForm={setOrder} series="Spektrotek" lockCompany/></div>}
-        {modal==='service'&&<>{field('date','Rapor tarihi','date',true)}{field('device','Cihaz / model','text',true)}{field('serial','Seri numarası')}{field('technician','Teknisyen')}{textarea('workDone','Yapılan işlemler ve bulgular',true)}{textarea('parts','Kullanılan cihaz parçaları / sarflar')}</>}
-        <div className={styles.formActions}><button type="button" className={styles.btn} disabled={saving} onClick={()=>setModal(null)}>İptal</button><button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={saving||(modal==='quote'&&!data.requests.length)}>{saving?'Kaydediliyor…':modal==='profile'?'Değişiklikleri kaydet':'Oluştur'}</button></div>
+        {modal==='service'&&<>
+          <p className={`${styles.subtitle} ${styles.fullSpan}`}>Cihaz, servis tarihi ve yapılan işlemler zorunludur. Kaydettikten sonra raporu PDF olarak açabilir ve e-postayla gönderebilirsiniz.</p>
+          {field('date','Servis tarihi','date',true)}
+          <div className={styles.formGroup}><label className={styles.formLabel} htmlFor="serviceType">Servis türü</label><select id="serviceType" className={styles.formSelect} value={form.serviceType} onChange={e=>setForm({...form,serviceType:e.target.value})}>{serviceTypes.map(v=><option key={v}>{v}</option>)}</select></div>
+          {field('device','Cihaz / model','text',true)}{field('serial','Seri numarası')}{field('technician','Teknisyen')}{field('contact','Müşteri yetkilisi')}{field('location','Servis yeri')}
+          <div className={styles.formGroup}><label className={styles.formLabel} htmlFor="serviceStatus">İşlem sonucu</label><select id="serviceStatus" className={styles.formSelect} value={form.status} onChange={e=>setForm({...form,status:e.target.value})}>{serviceStatuses.map(v=><option key={v}>{v}</option>)}</select></div>
+          {textarea('issue','Bildirilen arıza / servis talebi')}{textarea('workDone','Yapılan işlemler ve bulgular',true)}{textarea('parts','Kullanılan parçalar / sarflar')}{textarea('recommendations','Öneriler ve takip işlemleri')}{field('nextServiceDate','Sonraki servis tarihi','date')}
+        </>}
+        <div className={styles.formActions}><button type="button" className={styles.btn} disabled={saving} onClick={()=>setModal(null)}>İptal</button><button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={saving||(modal==='quote'&&!data.requests.length)}>{saving?'Kaydediliyor…':modal==='profile'?'Değişiklikleri kaydet':modal==='service'?'Kaydet ve raporu aç':'Oluştur'}</button></div>
       </form>}
     </dialog>}
   </div>;

@@ -8,6 +8,7 @@ import OrderDetail from '../../kys/talep-listesi/[id]/TalepDetayClient';
 import DialogFrame from './DialogFrame';
 import shared from '../spektrotek.module.css';
 import ui from './dialogs.module.css';
+import ServiceReportDetail from './ServiceReportDetail';
 
 export type PreviewRecord = { kind: 'request' | 'quote' | 'order' | 'service'; id: string; service?: Record<string, unknown> };
 
@@ -28,7 +29,7 @@ export default function RecordDialog({ record, onClose }: { record: PreviewRecor
       {record.kind === 'request' && !innerQuote && <RequestDetail key={record.id} id={record.id} embedded onQuoteOpen={openQuote}/>}
       {view === 'quote' && <QuoteDetail key={innerQuote || record.id} quoteId={innerQuote || record.id} embedded onQuoteChange={openQuote}/>}
       {record.kind === 'order' && <OrderDetail key={record.id} id={Number(record.id)} embedded/>}
-      {record.kind === 'service' && <article className={ui.section}><div className={ui.sectionHeader}><h3>SR-{record.id}</h3><span>{String(record.service?.Device || 'Servis kaydı')}</span></div><dl className={ui.infoGrid}>{[['ReportDate','Rapor tarihi'],['SerialNo','Seri numarası'],['Technician','Teknisyen'],['WorkDone','Yapılan işlemler'],['Parts','Kullanılan parçalar']].map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{String(record.service?.[key] || '—')}</dd></div>)}</dl></article>}
+      {record.kind === 'service' && <ServiceReportDetail id={record.id}/>}
     </div>
   </DialogFrame>;
 }

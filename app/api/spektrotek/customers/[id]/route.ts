@@ -1,3 +1,4 @@
+import { isSpektrotekSameOrigin } from '@/lib/spektrotek/http';
 import { getPortalUser } from '@/lib/portalYetki';
 import { readCustomerWorkspace, saveService } from '@/lib/spektrotek/customerWorkspace';
 import { createRequest } from '@/lib/spektrotek/requestActions';
@@ -20,16 +21,20 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await authorize();
   if (!user) return Response.json({ error: 'Yetkiniz yok.' }, { status: 403 });
-  if (request.headers.get('origin') !== new URL(request.url).origin) return Response.json({ error: 'Geçersiz istek kaynağı.' }, { status: 403 });
+  if (!isSpektrotekSameOrigin(request)) return Response.json({ error: 'Geçersiz istek kaynağı.' }, { status: 403 });
   let id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0) return Response.json({ error: 'Geçersiz müşteri.' }, { status: 400 });
   try {
     const body = await request.json();
+    if (body.kind === 'service') {
+      if (!user.can('spektrotek.servis')) return Response.json({ error: 'Bu işlem için yetkiniz yok.' }, { status: 403 });
+      const serviceId = await saveService(id, body, user.userId);
+      return Response.json({ ok: true, serviceId });
+    }
     const workspace = await readCustomerWorkspace(id);
     id = Number(workspace.customer.id);
     const permissions: Record<string, string> = { request: 'spektrotek.talepler', quote: 'spektrotek.teklifler', order: 'laboratuvar.kys.talep-listesi', service: 'spektrotek.servis' };
     if (!permissions[body.kind] || !user.can(permissions[body.kind])) return Response.json({ error: 'Bu işlem için yetkiniz yok.' }, { status: 403 });
-    if (body.kind === 'service') { await saveService(id, body, user.userId); return Response.json({ ok: true }); }
     if (body.kind === 'order') {
       const orderId = await createKysRequest({ seri: 'Spektrotek', firmaAdi: workspace.customer.name, talepTuru: 'Sipariş',
         olusturanId: user.userId, olusturanAd: user.userName, notlar: String(body.order?.notlar || '').slice(0, 10000), teknikSartname:String(body.order?.teknikSartname||'').slice(0,10000),

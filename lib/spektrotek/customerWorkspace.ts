@@ -1,3 +1,4 @@
+import { serviceInput } from './serviceReport';
 import { readCustomerBalances } from './customerBalance';
 import { resolveCustomerId } from './customerAliases';
 import poolPromise, { cosmoPool } from '@/lib/db';
@@ -23,6 +24,13 @@ export function ensureCustomerWorkspace() {
       ID INT IDENTITY PRIMARY KEY, CustomerID INT NOT NULL, RequestKey NVARCHAR(80) NOT NULL UNIQUE,
       ReportDate DATE NOT NULL, Device NVARCHAR(300) NOT NULL, SerialNo NVARCHAR(150), WorkDone NVARCHAR(MAX) NOT NULL,
       Parts NVARCHAR(MAX), Technician NVARCHAR(200), CreatedBy NVARCHAR(80), CreatedAt DATETIME DEFAULT GETDATE())`);
+    if (hasMysqlConfig()) {
+      const columns = await pool.request().query('SHOW COLUMNS FROM SktCrmService');
+      if (!columns.recordset.some((c: Row) => c.Field === 'DetailsJson')) {
+        try { await pool.request().query('ALTER TABLE SktCrmService ADD COLUMN IF NOT EXISTS DetailsJson TEXT NULL'); }
+        catch (error) { if (!(await pool.request().query('SHOW COLUMNS FROM SktCrmService')).recordset.some((c: Row) => c.Field === 'DetailsJson')) throw error; }
+      }
+    } else await pool.request().query("IF COL_LENGTH('SktCrmService','DetailsJson') IS NULL ALTER TABLE SktCrmService ADD DetailsJson NVARCHAR(MAX) NULL");
   })().catch(error => { ready = undefined; throw error; });
 }
 export function customerFromRow(r: Row): SktCustomer {
@@ -114,13 +122,30 @@ export async function readCustomerWorkspace(id: number) {
 }
 export async function saveService(id: number, body: Row, userId: string) {
   await ensureCustomerWorkspace();
+  id = await resolveCustomerId(id);
   if (!(await readCustomer(id))) throw new Error('Müşteri bulunamadı.');
-  if (!body.device?.trim() || !body.workDone?.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(body.date || '') || !/^[a-f0-9-]{36}$/i.test(body.requestKey || '')) throw new Error('Cihaz, işlem ve tarih zorunludur.');
-  if ([body.device, body.serial, body.technician].some(v => String(v || '').length > 150) || String(body.workDone).length > 10000 || String(body.parts || '').length > 10000) throw new Error('Alan uzunluğu sınırı aşıldı.');
+  const parsed = serviceInput.safeParse(body);
+  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message || 'Servis bilgilerini kontrol edin.');
+  const input = parsed.data;
   const pool = await cosmoPool;
-  const previous = (await pool.request().input('Key', body.requestKey).query('SELECT ID,CustomerID FROM SktCrmService WHERE RequestKey=@Key')).recordset[0];
-  if (previous) { if (Number(previous.CustomerID) !== id) throw new Error('Kayıt uyuşmazlığı.'); return; }
-  await pool.request().input('Customer', id).input('Key', body.requestKey).input('Date', body.date).input('Device', body.device.trim())
-    .input('Serial', body.serial || '').input('Work', body.workDone.trim()).input('Parts', body.parts || '').input('Tech', body.technician || '').input('User', userId)
-    .query('INSERT INTO SktCrmService (CustomerID,RequestKey,ReportDate,Device,SerialNo,WorkDone,Parts,Technician,CreatedBy) VALUES (@Customer,@Key,@Date,@Device,@Serial,@Work,@Parts,@Tech,@User)');
+  const find = async () => (await pool.request().input('Key', input.requestKey).query('SELECT ID,CustomerID FROM SktCrmService WHERE RequestKey=@Key')).recordset[0];
+  const previous = await find();
+  if (previous) {
+    if (Number(previous.CustomerID) !== id) throw new Error('Kayıt uyuşmazlığı.');
+    return Number(previous.ID);
+  }
+  const { serviceType, status, issue, recommendations, contact, location, nextServiceDate } = input;
+  try {
+    await pool.request().input('Customer', id).input('Key', input.requestKey).input('Date', input.date).input('Device', input.device)
+      .input('Serial', input.serial).input('Work', input.workDone).input('Parts', input.parts).input('Tech', input.technician).input('User', userId)
+      .input('Details', JSON.stringify({serviceType,status,issue,recommendations,contact,location,nextServiceDate}))
+      .query('INSERT INTO SktCrmService (CustomerID,RequestKey,ReportDate,Device,SerialNo,WorkDone,Parts,Technician,CreatedBy,DetailsJson) VALUES (@Customer,@Key,@Date,@Device,@Serial,@Work,@Parts,@Tech,@User,@Details)');
+  } catch (error) {
+    // A retry or simultaneous submit must return the already committed report.
+    const existing = await find();
+    if (!existing || Number(existing.CustomerID) !== id) throw error;
+  }
+  const saved = await find();
+  if (!saved) throw new Error('Servis kaydı doğrulanamadı. Aynı formdan tekrar deneyin.');
+  return Number(saved.ID);
 }

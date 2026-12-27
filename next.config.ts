@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   serverExternalPackages: ["nodemailer", "imapflow", "mailparser", "mssql", "mysql2", "jszip", "docx", "pizzip", "docxtemplater", "mammoth", "pdf-parse", "pdfjs-dist"],
   outputFileTracingIncludes: {
+    "/api/spektrotek/services/**": ["./node_modules/@sparticuz/chromium/bin/**/*", "./public/spektrotek-logo.png"],
     "/rapor-onay-print/**": [
       "./node_modules/pdf-parse/dist/**/*",
       "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
