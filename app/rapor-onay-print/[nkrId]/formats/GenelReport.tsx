@@ -238,16 +238,18 @@ export default function GenelReport({
     if (row.kind === "alt") {
       const nameWeight = wrapWeight(isEnglish ? row.alt.BilesenAdiEn || row.alt.BilesenAdi : row.alt.BilesenAdi, 34);
       const resultWeight = wrapWeight(isEnglish ? row.alt.SonucEn || row.alt.Sonuc : row.alt.Sonuc, 18);
-      const limitWeight = wrapWeight(isEnglish ? row.alt.LimitEn || row.alt.Limit : row.alt.Limit, 22);
-      return Math.max(1, nameWeight, resultWeight, limitWeight);
+      const limitWeight = wrapWeight(isEnglish ? row.alt.LimitEn || row.alt.Limit : row.alt.Limit, 12);
+      const unitWeight = wrapWeight(isEnglish ? row.alt.BirimEn || row.alt.Birim : row.alt.Birim, 12);
+      return Math.max(1, nameWeight, resultWeight, limitWeight, unitWeight);
     }
 
     const h = row.service;
     const nameWeight = wrapWeight(isEnglish ? h.AdEn || h.Ad : h.Ad, 34);
     const resultWeight = wrapWeight(isEnglish ? h.SonucEn || h.Sonuc : h.Sonuc, 18);
     const methodWeight = wrapWeight(isEnglish ? h.MetotEn || h.Metot : h.Metot, 22);
-    const limitWeight = wrapWeight(isEnglish ? h.LimitEn || h.LimitDeger : h.LimitDeger, 22);
-    return Math.max(1, nameWeight, resultWeight, methodWeight, limitWeight);
+    const limitWeight = wrapWeight(isEnglish ? h.LimitEn || h.LimitDeger : h.LimitDeger, 12);
+    const unitWeight = wrapWeight(isEnglish ? h.BirimEn || h.Birim : h.Birim, 12);
+    return Math.max(1, nameWeight, resultWeight, methodWeight, limitWeight, unitWeight);
   };
   // ═══════════════════════ UZUN RAPOR BÖLME KURALLARI ═══════════════════════
   // Bu kurallar TÜM uzun raporlarda (Genel/GenelEn) tutarlı uygulanır:
@@ -318,7 +320,7 @@ export default function GenelReport({
         return (
           <tr key={`${row.serviceIndex}-alt-${row.altIndex}`} className="alt-param-row">
             <td className="analysis-name-cell" style={{ paddingLeft: 18, paddingRight: 10 }}>↳ {altName || "-"}</td>
-            <td className="center">{(isEnglish ? row.alt.BirimEn || row.alt.Birim : row.alt.Birim) || "-"}</td>
+            <td className="center unit-cell">{(isEnglish ? row.alt.BirimEn || row.alt.Birim : row.alt.Birim) || "-"}</td>
             <td className="center result-cell">{(isEnglish ? row.alt.SonucEn || row.alt.Sonuc : row.alt.Sonuc) || "-"}</td>
             <td className="center" style={{ paddingLeft: 5 }}>{(isEnglish ? row.alt.LOQEn || row.alt.LOQ : row.alt.LOQ) || "-"}</td>
             <td className="center muted" style={{ paddingLeft: 5 }}>-</td>
@@ -347,7 +349,7 @@ export default function GenelReport({
                 )
               : <>{isAkr ? "*" : ""}{serviceName}</>}
           </td>
-          <td className="center">{edit ? editText((isEnglish ? h.BirimEn || h.Birim : h.Birim) || "", (v) => edit.onRowChange(i, isEnglish ? { BirimEn: v } : { Birim: v }), { center: true }) : ((isEnglish ? h.BirimEn || h.Birim : h.Birim) || "-")}</td>
+          <td className="center unit-cell">{edit ? editText((isEnglish ? h.BirimEn || h.Birim : h.Birim) || "", (v) => edit.onRowChange(i, isEnglish ? { BirimEn: v } : { Birim: v }), { center: true }) : ((isEnglish ? h.BirimEn || h.Birim : h.Birim) || "-")}</td>
           <td className="center result-cell">{edit ? editText((isEnglish ? h.SonucEn || h.Sonuc : h.Sonuc) || "", (v) => edit.onRowChange(i, isEnglish ? { SonucEn: v } : { Sonuc: v }), { center: true }) : ((isEnglish ? h.SonucEn || h.Sonuc : h.Sonuc) || "-")}</td>
           <td className="center" style={{ paddingLeft: 5 }}>{edit ? editText((isEnglish ? h.LOQEn || h.LOQ : h.LOQ) || "", (v) => edit.onRowChange(i, isEnglish ? { LOQEn: v } : { LOQ: v }), { center: true }) : ((isEnglish ? h.LOQEn || h.LOQ : h.LOQ) || "-")}</td>
           <td className="center" style={{ paddingLeft: 5 }}>{edit ? editText(h.OlcumBelirsizligi || "", (v) => edit.onRowChange(i, { OlcumBelirsizligi: v }), { center: true }) : (h.OlcumBelirsizligi || "-")}</td>
@@ -401,12 +403,12 @@ export default function GenelReport({
         <thead>
           <tr>
             <th style={{ width: "auto", minWidth: 210 }}>{text.analysisName}</th>
-            <th style={{ width: 50 }}>{text.unit}</th>
+            <th style={{ width: 72 }}>{text.unit}</th>
             <th style={{ width: 110 }}>{text.result}</th>
-            <th style={{ width: 50, paddingLeft: 5 }}>LOQ</th>
-            <th style={{ width: 50, paddingLeft: 5 }}>{text.uncertainty}</th>
-            <th style={{ width: 110, paddingLeft: 5 }}>{text.method}</th>
-            <th style={{ width: 96 }}>{text.limit}</th>
+            <th style={{ width: 40, paddingLeft: 5 }}>LOQ</th>
+            <th style={{ width: 40, paddingLeft: 5 }}>{text.uncertainty}</th>
+            <th style={{ width: 140, paddingLeft: 5 }}>{text.method}</th>
+            <th style={{ width: 66 }}>{text.limit}</th>
             <th style={{ width: 82, textAlign: "center" }}>{text.assessment}</th>
             {editing && <th style={{ width: 40 }}></th>}
           </tr>
@@ -818,8 +820,15 @@ export default function GenelReport({
           hyphens: auto;
           line-height: 1.22;
         }
-        /* Sonuç/limit/metot metinleri cümle uzunluğunda olabiliyor. Diğer
-           kolonlar tek satırda kalsın; bu hücreler sarıp tabloyu sayfa içinde tutsun. */
+        /* Uzun birimler sonuç hücresine taşmadan kendi sütununda sarılır. */
+        .results tbody td.unit-cell {
+          padding-right: 8px;
+          white-space: normal;
+          overflow-wrap: anywhere;
+          word-break: normal;
+          line-height: 1.22;
+        }
+        /* Uzun sonuç/limit/metot metinleri kendi hücrelerinde sarılır. */
         .results tbody td.result-cell,
         .results tbody td.limit-cell,
         .results tbody td.method-cell {

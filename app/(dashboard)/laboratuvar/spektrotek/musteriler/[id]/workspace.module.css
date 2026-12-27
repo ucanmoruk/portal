@@ -9,3 +9,13 @@
 .paginationText {font-size:.76rem;}.sectionTitle {font-size:.9rem;}.heroText h1 {font-size:1.3rem;}.dialog {max-width:none;}.orderDialog {width:min(1180px,calc(100vw - 40px));padding:24px;}.balanceBox {display:grid;gap:6px;padding:14px 18px;background:var(--color-surface-2);border:1px solid var(--color-border-light);border-radius:var(--radius-md);min-width:200px;}.balanceBox>span {font-size:.72rem;color:var(--color-text-secondary);}.balanceBox strong {font-size:1.12rem;font-weight:650;font-variant-numeric:tabular-nums;}.balanceBox small {font-size:.68rem;color:var(--color-text-tertiary);}@media(max-width:700px){.balanceBox{width:100%;}.orderDialog{width:calc(100vw - 16px);padding:16px;}}
 .dialog.orderDialog {max-width:none;width:min(1180px,calc(100vw - 40px));}
 @media(max-width:640px){.dialog.orderDialog{width:calc(100vw - 16px);}}
+
+/* Customer records use the same table container and controls as the section lists. */
+.recordsCard {min-width:0;overflow:hidden;}
+.recordsToolbar {padding:16px 20px;border-bottom:1px solid var(--color-border-light);}
+.recordsToolbar .sectionTitle {margin:0;}
+.paymentPaid {color:var(--color-success);background:var(--color-success-light,var(--color-surface-2));}
+.paymentPartial {color:var(--color-accent);background:var(--color-surface-2);}
+.paymentPending {color:var(--color-warning);background:var(--color-warning-light,var(--color-surface-2));}
+.activity:focus-visible {outline:2px solid var(--color-accent);outline-offset:-2px;}
+@media(max-width:767px){.recordsToolbar{padding:14px;}.recordsToolbar>div{width:100%;}}

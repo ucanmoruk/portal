@@ -1,0 +1,53 @@
+name: Build downloadable cPanel package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+      - name: Build standalone application
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+      - name: Assemble Linux cPanel package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p bundle
+          cp -a .next/standalone/. bundle/
+          mkdir -p bundle/node_modules/@sparticuz/chromium/bin bundle/.next/static bundle/public bundle/scripts bundle/tmp
+          cp -a node_modules/@sparticuz/chromium/bin/. bundle/node_modules/@sparticuz/chromium/bin/
+          cp -a .next/static/. bundle/.next/static/
+          cp -a public/. bundle/public/
+          cp scripts/run-kys-telegram.mjs scripts/run-kys-telegram.sh bundle/scripts/
+          node -e 'require("fs").writeFileSync("bundle/.next/static/deployment.json",JSON.stringify({commit:process.env.GITHUB_SHA}))'
+          date -u +"%Y-%m-%dT%H:%M:%SZ build:${GITHUB_SHA}" > bundle/tmp/restart.txt
+          tar -czf deploy.tar.gz -C bundle .
+          sha256sum deploy.tar.gz > deploy.tar.gz.sha256
+          cp scripts/cpanel/extract-deploy.sh .
+          printf 'Commit: %s\n\nMevcut kurulum: deploy.tar.gz dosyasini cPanel uygulamasinin _incoming/ klasorune yukleyin. Mevcut extract cron gorevi paketi acar ve uygulamayi yeniden baslatir.\n\nSHA256 kontrolu: sha256sum -c deploy.tar.gz.sha256\n' "$GITHUB_SHA" > CPANEL-YUKLEME.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpanel-deploy-${{ github.sha }}
+          path: |
+            deploy.tar.gz
+            deploy.tar.gz.sha256
+            extract-deploy.sh
+            CPANEL-YUKLEME.md
+          compression-level: 0
+          retention-days: 14
