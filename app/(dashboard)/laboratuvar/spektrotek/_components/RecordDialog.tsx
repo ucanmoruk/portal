@@ -8,11 +8,12 @@ import OrderDetail from '../../kys/talep-listesi/[id]/TalepDetayClient';
 import DialogFrame from './DialogFrame';
 import shared from '../spektrotek.module.css';
 import ui from './dialogs.module.css';
+import type { ServiceRecord } from '@/lib/spektrotek/serviceReport';
 import ServiceReportDetail from './ServiceReportDetail';
 
 export type PreviewRecord = { kind: 'request' | 'quote' | 'order' | 'service'; id: string; service?: Record<string, unknown> };
 
-export default function RecordDialog({ record, onClose }: { record: PreviewRecord | null; onClose: () => void }) {
+export default function RecordDialog({ record, onClose, onEditService }: { record: PreviewRecord | null; onClose: () => void; onEditService?: (report: ServiceRecord) => void }) {
   const [quoteView, setQuoteView] = useState<{ parent: string; id: string } | null>(null);
   if (!record) return null;
   const parent = `${record.kind}:${record.id}`;
@@ -29,7 +30,7 @@ export default function RecordDialog({ record, onClose }: { record: PreviewRecor
       {record.kind === 'request' && !innerQuote && <RequestDetail key={record.id} id={record.id} embedded onQuoteOpen={openQuote}/>}
       {view === 'quote' && <QuoteDetail key={innerQuote || record.id} quoteId={innerQuote || record.id} embedded onQuoteChange={openQuote}/>}
       {record.kind === 'order' && <OrderDetail key={record.id} id={Number(record.id)} embedded/>}
-      {record.kind === 'service' && <ServiceReportDetail id={record.id}/>}
+      {record.kind === 'service' && <ServiceReportDetail id={record.id} onEdit={onEditService}/>}
     </div>
   </DialogFrame>;
 }

@@ -68,7 +68,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const approval = await pool.request().input("nkrId", nkrIdNum).input("format", format)
     .query("SELECT Durum FROM NKR_RaporOnay WHERE NkrID = @nkrId AND RaporFormati = @format");
   if (approval.recordset.some((row: { Durum: string }) => ["Onaylandı", "Ödeme bekliyor", "Yayınlandı", "Arşiv"].includes(row.Durum))) {
-    return Response.json({ error: "Rapor kilitli. Ek değişikliği için raporu revize edin." }, { status: 409 });
+    return Response.json({ error: "Rapor kilitli. Ek değişikliği için raporu düzeltmeye açın veya revizyon yapın." }, { status: 409 });
   }
 
   if (!isRaporFtpConfigured()) {
@@ -116,7 +116,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const approval = await pool.request().input("nkrId", nkrIdNum).input("format", format)
     .query("SELECT Durum FROM NKR_RaporOnay WHERE NkrID = @nkrId AND RaporFormati = @format");
   if (approval.recordset.some((row: { Durum: string }) => ["Onaylandı", "Ödeme bekliyor", "Yayınlandı", "Arşiv"].includes(row.Durum))) {
-    return Response.json({ error: "Rapor kilitli. Ek değişikliği için raporu revize edin." }, { status: 409 });
+    return Response.json({ error: "Rapor kilitli. Ek değişikliği için raporu düzeltmeye açın veya revizyon yapın." }, { status: 409 });
   }
   await deleteRaporEk(pool, nkrIdNum, format);
   return Response.json({ ok: true });

@@ -128,17 +128,28 @@ export async function saveService(id: number, body: Row, userId: string) {
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message || 'Servis bilgilerini kontrol edin.');
   const input = parsed.data;
   const pool = await cosmoPool;
+  const { serviceType, status, issue, recommendations, contact, location, nextServiceDate } = input;
+  const request = pool.request().input('Customer', id).input('Date', input.date).input('Device', input.device)
+    .input('Serial', input.serial).input('Work', input.workDone).input('Parts', input.parts).input('Tech', input.technician)
+    .input('Details', JSON.stringify({serviceType,status,issue,recommendations,contact,location,nextServiceDate}));
+  if (body.serviceId !== undefined) {
+    const serviceId = body.serviceId;
+    if (!Number.isSafeInteger(serviceId) || serviceId <= 0) throw new Error('Geçersiz servis raporu.');
+    const updated = await request.input('ServiceID', serviceId).query(
+      `UPDATE SktCrmService SET ReportDate=@Date, Device=@Device, SerialNo=@Serial,
+       WorkDone=@Work, Parts=@Parts, Technician=@Tech, DetailsJson=@Details
+       WHERE ID=@ServiceID AND CustomerID=@Customer`);
+    if (!updated.rowsAffected[0]) throw new Error('Servis raporu bulunamadı.');
+    return serviceId;
+  }
   const find = async () => (await pool.request().input('Key', input.requestKey).query('SELECT ID,CustomerID FROM SktCrmService WHERE RequestKey=@Key')).recordset[0];
   const previous = await find();
   if (previous) {
     if (Number(previous.CustomerID) !== id) throw new Error('Kayıt uyuşmazlığı.');
     return Number(previous.ID);
   }
-  const { serviceType, status, issue, recommendations, contact, location, nextServiceDate } = input;
   try {
-    await pool.request().input('Customer', id).input('Key', input.requestKey).input('Date', input.date).input('Device', input.device)
-      .input('Serial', input.serial).input('Work', input.workDone).input('Parts', input.parts).input('Tech', input.technician).input('User', userId)
-      .input('Details', JSON.stringify({serviceType,status,issue,recommendations,contact,location,nextServiceDate}))
+    await request.input('Key', input.requestKey).input('User', userId)
       .query('INSERT INTO SktCrmService (CustomerID,RequestKey,ReportDate,Device,SerialNo,WorkDone,Parts,Technician,CreatedBy,DetailsJson) VALUES (@Customer,@Key,@Date,@Device,@Serial,@Work,@Parts,@Tech,@User,@Details)');
   } catch (error) {
     // A retry or simultaneous submit must return the already committed report.

@@ -97,7 +97,7 @@ export async function POST(
     if (editLock.locked) {
       return Response.json(
         {
-          error: `Bu numune ${editLock.raporFormati || "rapor"} formatında ${editLock.durum || "onaylı"} olduğu için fotoğraf değiştirilemez. Değişiklik için raporu revize edin.`,
+          error: `Bu numune ${editLock.raporFormati || "rapor"} formatında ${editLock.durum || "onaylı"} olduğu için fotoğraf değiştirilemez. Değişiklik için raporu düzeltmeye açın veya revizyon yapın.`,
           editLock,
         },
         { status: 409 },

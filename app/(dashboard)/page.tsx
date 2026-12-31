@@ -213,7 +213,7 @@ function MonthlySampleGroupChart({
       <div className={styles.chartHeader}>
         <div>
           <h2 className={styles.sectionTitle}>Özel / K.D. Numune Dağılımı</h2>
-          <p className={styles.chartSubtitle}>Aylık numune sayıları; varsayılan görünüm 2026 yılıdır.</p>
+          <p className={styles.chartSubtitle}>{selectedYear} yılına ait aylık numune sayıları.</p>
         </div>
         <form className={styles.sampleYearForm}>
           {selectedRevenueMonth && <input type="hidden" name="ciroAy" value={selectedRevenueMonth} />}
@@ -371,7 +371,7 @@ export default async function DashboardPage({
 
   const sp = searchParams ? await searchParams : {};
   const selectedRevenueMonth = /^\d{4}-\d{2}$/.test(sp.ciroAy || "") ? sp.ciroAy || "" : "";
-  const requestedSampleYear = /^\d{4}$/.test(sp.numuneYil || "") ? Number(sp.numuneYil) : 2026;
+  const requestedSampleYear = /^\d{4}$/.test(sp.numuneYil || "") ? Number(sp.numuneYil) : undefined;
   const overview = await getDashboardOverview(selectedRevenueMonth, requestedSampleYear);
   const primaryCards = overview.cards.slice(0, 4);
   const secondaryCards = overview.cards.slice(4);

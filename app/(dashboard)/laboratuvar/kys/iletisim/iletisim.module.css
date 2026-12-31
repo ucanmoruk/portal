@@ -102,6 +102,7 @@
 .viewToggle button {
   padding: 6px 9px;
 }
+.completedToggle,
 .printButton {
   display: inline-flex;
   height: 36px;
@@ -116,6 +117,17 @@
   font-size: 0.78rem;
   font-weight: 650;
   cursor: pointer;
+  white-space: nowrap;
+}
+.completedToggle:hover,
+.completedToggle[aria-pressed="true"] {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-light);
+  color: var(--color-accent);
+}
+.completedToggle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 .printButton:hover {
   border-color: var(--color-accent-border);

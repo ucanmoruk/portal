@@ -1,4 +1,5 @@
 'use client';
+import { currentLabYear, labTerminYears } from '@/lib/labTerminYears';
 import ListPagination from '../_components/ListPagination';
 import RecordDialog,{type PreviewRecord} from '../_components/RecordDialog';
 
@@ -77,7 +78,7 @@ export default function SpektrotekTalepler() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter]   = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
-  const [yearFilter, setYearFilter]       = useState(new Date().getFullYear().toString());
+  const [yearFilter, setYearFilter]       = useState(currentLabYear);
   const [page, setPage]                   = useState(1);
   const limit = 15;
 
@@ -186,8 +187,7 @@ export default function SpektrotekTalepler() {
     }
   }
 
-  const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: currentYear - 2022 }, (_, i) => currentYear - i);
+  const years = labTerminYears(Number(currentLabYear()), 2023).reverse();
 
   // ── render ─────────────────────────────────────────────────────────────────
 

@@ -51,8 +51,7 @@ export async function sendServiceMail(data: NonNullable<Awaited<ReturnType<typeo
     const setting=(key:string,fallback='')=>cfg[`SPEKTROTEK_${key}`]||process.env[`SPEKTROTEK_${key}`]||cfg[key]||process.env[key]||fallback;
     const host=setting('MAIL_HOST').trim().replace(/^smtps?:\/\//i,''), user=setting('MAIL_USER').trim(),pass=setting('MAIL_PASS'),port=Number(setting('MAIL_PORT','587'));
     if(!host||/[\s/\\]/.test(host)||!user||!pass||!Number.isInteger(port)||port<1||port>65535)throw new Error('Mail sunucusu ayarları eksik. SPEKTROTEK_MAIL_* veya MAIL_* ayarlarını kontrol edin.');
-    const from=setting('MAIL_FROM',user);
-    if(/[\r\n]/.test(from))throw new Error('Gönderen adresi geçersiz.');
+    const from='servis@spektrotek.com';
     const pdf=await servicePdf(data);
     const transport=nodemailer.createTransport({host,port,secure:setting('MAIL_SECURE',port===465?'true':'false')==='true',auth:{user,pass},connectionTimeout:15000,greetingTimeout:15000,socketTimeout:45000,disableFileAccess:true,disableUrlAccess:true});
     const messageId=`<spektrotek-service-${randomUUID()}@portal.local>`;

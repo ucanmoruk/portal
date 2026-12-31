@@ -13,6 +13,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Eye,
+  EyeOff,
   List,
   ListTodo,
   MessageSquare,
@@ -128,6 +130,7 @@ export default function IletisimClient({
   const [page, setPage] = useState(1);
   const [announcementFilter, setAnnouncementFilter] = useState("Tümü");
   const [taskFilter, setTaskFilter] = useState("Tümü");
+  const [hideCompleted, setHideCompleted] = useState(false);
   const [taskCategoryFilter, setTaskCategoryFilter] = useState("Tümü");
   const [taskOwnershipFilter, setTaskOwnershipFilter] = useState("Tümü");
   const [messageStatusFilter, setMessageStatusFilter] = useState("Tümü");
@@ -202,6 +205,7 @@ export default function IletisimClient({
     handledTaskLink.current = linkKey;
     if (!data.gorevler.some((task) => task.id === taskId)) return;
     setTaskFilter("Tümü");
+    setHideCompleted(false);
     setSearch("");
     setPage(1);
     setTaskView("takvim");
@@ -390,13 +394,14 @@ export default function IletisimClient({
               .toLocaleLowerCase("tr-TR")
               .includes(q)) &&
           (taskFilter === "Tümü" || taskFilter === state) &&
+          (tab !== "Görev" || !hideCompleted || item.durum !== "Tamamlandı") &&
           (taskCategoryFilter === "Tümü" || item.kategori === taskCategoryFilter) &&
           (taskOwnershipFilter === "Tümü" ||
             (taskOwnershipFilter === "Bana atanan" && item.aliciId === currentUserId) ||
             (taskOwnershipFilter === "Benim atadıklarım" && item.olusturanId === currentUserId && item.aliciId !== currentUserId))
         );
       }),
-    [data.gorevler, search, taskFilter, taskCategoryFilter, taskOwnershipFilter, currentUserId],
+    [data.gorevler, search, taskFilter, taskCategoryFilter, taskOwnershipFilter, currentUserId, tab, hideCompleted],
   );
   const calendarItems = useMemo(() => [
     ...tasks,
@@ -551,7 +556,10 @@ export default function IletisimClient({
             <select
               aria-label="Görev durumu"
               value={taskFilter}
-              onChange={(e) => setTaskFilter(e.target.value)}
+              onChange={(e) => {
+                setTaskFilter(e.target.value);
+                if (e.target.value === "Tamamlandı") setHideCompleted(false);
+              }}
             >
               <option>Tümü</option>
               <option>Termini Geçmiş</option>
@@ -576,6 +584,18 @@ export default function IletisimClient({
               <option>Bana atanan</option>
               <option>Benim atadıklarım</option>
             </select>
+            {tab === "Görev" && <button
+              type="button"
+              className={styles.completedToggle}
+              aria-pressed={hideCompleted}
+              onClick={() => {
+                setHideCompleted(current => !current);
+                if (!hideCompleted && taskFilter === "Tamamlandı") setTaskFilter("Tümü");
+              }}
+            >
+              {hideCompleted ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
+              {hideCompleted ? "Tamamlananları göster" : "Tamamlananları gizle"}
+            </button>}
             {tab === "Görev" && <div className={styles.viewToggle}>
               <button
                 className={taskView === "liste" ? styles.selected : ""}
@@ -962,6 +982,7 @@ export default function IletisimClient({
         </div>
       ) : (
         <div className={styles.taskList}>
+          {!tasks.length && <p className={styles.empty}>Seçilen filtrelere uygun görev bulunamadı.</p>}
           {tasks.map((item) => {
             const overdue = Boolean(
               item.terminTarihi &&

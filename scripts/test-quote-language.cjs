@@ -32,6 +32,23 @@ const Document = load('app/teklif-print/[id]/TeklifPrintDocument.tsx', {
 }).default;
 const render = language => renderToStaticMarkup(React.createElement(Document, { header, satirlar: rows, language }));
 const tr = render('tr'), en = render('en');
+function totals(html) {
+  return Array.from(html.matchAll(/<span class="totals-label">([^<]+)<\/span><span class="totals-value">([^<]+)<\/span>/g),
+    ([, label, value]) => [label, value]);
+}
+assert.deepEqual(totals(tr), [
+  ['Toplam:', '2.460,00 EUR'], ['İskonto (%10):', '246,00 EUR'], ['Ara Toplam:', '2.214,00 EUR'],
+  ['KDV (%20):', '442,80 EUR'], ['Genel Toplam:', '2.656,80 EUR'],
+]);
+assert.deepEqual(totals(en).slice(0, 3), [
+  ['Total:', '2,460.00 EUR'], ['Discount (10%):', '246.00 EUR'], ['Subtotal:', '2,214.00 EUR'],
+]);
+const noDiscount = renderToStaticMarkup(React.createElement(Document, {
+  header: { ...header, GenelIskonto: 0 }, satirlar: [rows[1]], language: 'tr',
+}));
+assert.deepEqual(totals(noDiscount), [
+  ['Toplam:', '300,00 EUR'], ['KDV (%20):', '60,00 EUR'], ['Genel Toplam:', '360,00 EUR'],
+]);
 assert.equal(locale.quoteVatRate(0), 0);
 assert.equal(locale.quoteVatRate('0'), 0);
 assert.equal(locale.quoteVatRate(undefined), 20);

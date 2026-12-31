@@ -36,7 +36,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   try {
     const pool = await cosmoPool;
     const lock = await getNkrEditLock(pool, parsed.nkrId);
-    if (lock.locked) return Response.json({ error: `Bu numune ${lock.raporFormati || "rapor"} formatında ${lock.durum || "onaylı"} olduğu için fotoğraf silinemez. Değişiklik için raporu revize edin.`, editLock: lock }, { status: 409 });
+    if (lock.locked) return Response.json({ error: `Bu numune ${lock.raporFormati || "rapor"} formatında ${lock.durum || "onaylı"} olduğu için fotoğraf silinemez. Değişiklik için raporu düzeltmeye açın veya revizyon yapın.`, editLock: lock }, { status: 409 });
     if (parsed.slot === 1) {
       await pool.request().input("id", parsed.nkrId).query("DELETE FROM Fotograf WHERE RaporID = @id");
       if (await usesBlobStore()) await deleteNumunePhoto(parsed.nkrId);

@@ -115,7 +115,7 @@ export default function EkYukleBox({
         ref={inputRef} type="file" accept="application/pdf,.pdf" style={{ display: "none" }}
         onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }}
       />
-      {locked && <span style={{ fontSize: 12, color: "#c06800" }}>Rapor kilitli — değişiklik için revize edin.</span>}
+      {locked && <span style={{ fontSize: 12, color: "#c06800" }}>Rapor kilitli — değişiklik için düzeltmeye açın veya revizyon yapın.</span>}
       {error && <span style={{ fontSize: 12, color: "#c00" }}>{error}</span>}
       {ek?.ekUrl && <div style={{ width: "100%" }}><AnnexPreview nkrId={nkrId} format={format} version={ek.ekUrl} /></div>}
     </div>

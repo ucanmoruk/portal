@@ -1,6 +1,7 @@
 "use client";
 import { useNumuneWorkspace } from "@/lib/numuneWorkspaceClient";
 import { workspaceFetch } from "@/lib/numuneWorkspaceClient";
+import { labTerminYears } from "@/lib/labTerminYears";
 
 import { useState, useEffect, useCallback, useRef, Fragment } from "react";
 import type { BilesenSonuc } from "@/lib/altParametre";
@@ -206,8 +207,10 @@ export default function RaporTakipTable({
   acceptedOnly = false,
   phase,
   hideRaporTuruTabs = false,
-  showTerminDateFilter = false,
-  defaultTerminDate,
+  year,
+  onYearChange,
+  terminDate = "",
+  onTerminDateChange,
   enableExcelExport = false,
   onRefresh,
 }: {
@@ -222,16 +225,16 @@ export default function RaporTakipTable({
   phase?: "lab" | "approval" | "returned" | "approved";
   /** true → üstteki rapor türü tab'larını gizle (Numune Takip alt sayfaları için) */
   hideRaporTuruTabs?: boolean;
-  /** true → termin tarihi filtresini gösterir. Günlük rapor çıkışı için kullanılır. */
-  showTerminDateFilter?: boolean;
-  /** showTerminDateFilter aktifken ilk tarih. */
-  defaultTerminDate?: string;
+  year: string;
+  onYearChange: (year: string) => void;
+  terminDate?: string;
+  onTerminDateChange?: (date: string) => void;
   /** Görünen filtreye göre Excel uyumlu CSV dışa aktarımı. */
   enableExcelExport?: boolean;
   /** Bir state-değiştirici aksiyon (Onaya Gönder, Geri Al, Kaydet) sonrası çağrılır.
       Dış sayfa tab sayıları gibi türevleri tazelemek için kullanır. */
   onRefresh?: () => void;
-} = {}) {
+}) {
   const { basePath } = useNumuneWorkspace();
   const router = useRouter();
   const [rows, setRows]           = useState<RaporRow[]>([]);
@@ -240,8 +243,6 @@ export default function RaporTakipTable({
   const [limit, setLimit]         = useState(20);
   const [totalPages, setTotalPages] = useState(1);
   const [search, setSearch]       = useState("");
-  const [year, setYear]           = useState("2026");
-  const [terminDate, setTerminDate] = useState(defaultTerminDate ?? "");
   // phase=approval → default "Onay Bekleniyor" (sadece bekleyenler görünür; Onaylandı'lar filter ile)
   const [raporDurumu, setRaporDurumu] = useState(phase === "approval" ? "Onay Bekleniyor" : "");
   const [raporTuru, setRaporTuru] = useState(fixedRaporTuru ?? "");
@@ -312,7 +313,7 @@ export default function RaporTakipTable({
         page: p.toString(), limit: l.toString(),
         search: s, year: y, raporDurumu: d, raporTuru: t,
       });
-      if (showTerminDateFilter && td) params.set("terminDate", td);
+      if (td) params.set("terminDate", td);
       if (acceptedOnly) params.set("acceptedOnly", "1");
       if (phase) params.set("phase", phase);
       if (fixedGrup) params.set("grup", fixedGrup);
@@ -333,7 +334,7 @@ export default function RaporTakipTable({
         setLoading(false); setTrans(false);
       }
     }
-  }, [acceptedOnly, phase, showTerminDateFilter, fixedGrup]);
+  }, [acceptedOnly, phase, fixedGrup]);
 
   // İlk yükleme
   useEffect(() => {
@@ -342,6 +343,7 @@ export default function RaporTakipTable({
 
   useEffect(() => {
     if (!didMount.current) { didMount.current = true; return; }
+    if (searchTimer.current) clearTimeout(searchTimer.current);
     fetchData(page, search, limit, year, raporDurumu, raporTuru, terminDate, { clearFirst: false });
   }, [page, limit, year, raporDurumu, raporTuru, terminDate]);
 
@@ -671,7 +673,7 @@ export default function RaporTakipTable({
           raporDurumu,
           raporTuru,
         });
-        if (showTerminDateFilter && terminDate) params.set("terminDate", terminDate);
+        if (terminDate) params.set("terminDate", terminDate);
         if (acceptedOnly) params.set("acceptedOnly", "1");
         if (phase) params.set("phase", phase);
         if (fixedGrup) params.set("grup", fixedGrup);
@@ -879,31 +881,32 @@ export default function RaporTakipTable({
           </div>
           <span className={styles.totalCount}>{total} rapor</span>
         </div>
-        <div className={styles.toolbarRight} style={{ display: "flex", gap: 10, alignItems: "center" }}>
+        <div className={styles.toolbarRight} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           {/* Tarih / Yıl Filtresi */}
-          {showTerminDateFilter ? (
+          {onTerminDateChange && (
             <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.75rem", color: "var(--color-text-secondary)", fontWeight: 600 }}>
               Termin
               <input
                 type="date"
                 value={terminDate}
-                onChange={e => { setTerminDate(e.target.value); setPage(1); }}
+                onChange={e => { onTerminDateChange(e.target.value); setPage(1); }}
                 style={{
                   padding: "5px 8px", borderRadius: 6, border: "1px solid var(--color-border)",
                   background: "var(--color-bg)", fontSize: "0.75rem", cursor: "pointer",
                 }}
               />
             </label>
-          ) : (
-            <select value={year} onChange={e => { setYear(e.target.value); setPage(1); }}
-              style={{
-                padding: "6px 8px", borderRadius: 6, border: "1px solid var(--color-border)",
-                background: "var(--color-bg)", fontSize: "0.75rem", cursor: "pointer",
-              }}>
-              <option value="">Tüm Yıllar</option>
-              {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
-            </select>
           )}
+          <select aria-label="Termin yılı" value={terminDate ? "daily" : year}
+            onChange={e => { onYearChange(e.target.value); setPage(1); }}
+            style={{
+              padding: "6px 8px", borderRadius: 6, border: "1px solid var(--color-border)",
+              background: "var(--color-bg)", fontSize: "0.75rem", cursor: "pointer",
+            }}>
+            {terminDate && <option value="daily" disabled>Günlük</option>}
+            <option value="">Tüm Yıllar</option>
+            {labTerminYears().map(y => <option key={y} value={y}>{y}</option>)}
+          </select>
 
           {/* Rapor Durumu Filtresi — phase'e göre seçenekler değişir */}
           <select value={raporDurumu} onChange={e => { setRaporDurumu(e.target.value); setPage(1); }}

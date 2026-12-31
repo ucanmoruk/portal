@@ -1,3 +1,4 @@
+import { currentLabYear, labTerminYears } from "./labTerminYears";
 import { cosmoPool } from "@/lib/db";
 import { ensureFaturaTrackingSchema } from "@/lib/faturaSchema";
 
@@ -99,7 +100,7 @@ function mapRank(
   }));
 }
 
-export async function getDashboardOverview(selectedRevenueMonth?: string, selectedSampleYear = 2026): Promise<DashboardOverview> {
+export async function getDashboardOverview(selectedRevenueMonth?: string, selectedSampleYear = Number(currentLabYear())): Promise<DashboardOverview> {
   try {
     const pool = await cosmoPool;
     await ensureFaturaTrackingSchema(pool);
@@ -122,7 +123,7 @@ export async function getDashboardOverview(selectedRevenueMonth?: string, select
       : "";
     const safeSampleYear = Number.isInteger(selectedSampleYear) && selectedSampleYear >= 2000 && selectedSampleYear <= 2100
       ? selectedSampleYear
-      : 2026;
+      : Number(currentLabYear());
 
     const invoiceRes = await pool.request().query(`
       SELECT
@@ -419,7 +420,11 @@ export async function getDashboardOverview(selectedRevenueMonth?: string, select
       ],
       monthlyRevenue,
       monthlySampleGroups,
-      sampleYears: sampleYearsRes.recordset.map((row: Record<string, unknown>) => Number(row.Yil)).filter(Boolean),
+      sampleYears: Array.from(new Set([
+        ...labTerminYears().map(Number),
+        ...sampleYearsRes.recordset.map((row: Record<string, unknown>) => Number(row.Yil)).filter(Boolean),
+        safeSampleYear,
+      ])).sort((a, b) => b - a),
       selectedSampleYear: safeSampleYear,
       revenueTotals,
       topTestsThisMonth: mapRank(topTestsThisMonthRes.recordset, "Ad", "Adet", "Kod"),
@@ -433,8 +438,8 @@ export async function getDashboardOverview(selectedRevenueMonth?: string, select
       cards: [],
       monthlyRevenue: [],
       monthlySampleGroups: [],
-      sampleYears: [],
-      selectedSampleYear: 2026,
+      sampleYears: labTerminYears().map(Number).reverse(),
+      selectedSampleYear: Number(currentLabYear()),
       revenueTotals: { amount: 0, paid: 0, unpaid: 0, invoiceCount: 0, unpaidInvoiceCount: 0 },
       topTestsThisMonth: [],
       topTestsLastYear: [],

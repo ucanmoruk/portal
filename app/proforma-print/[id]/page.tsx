@@ -5,39 +5,20 @@ import { cosmoPool } from "@/lib/db";
 import ProformaPrintDocument, {
   type ProformaHeader,
   type ProformaSatir,
-  type BankaBilgi,
 } from "./ProformaPrintDocument";
 import PrintToolbar from "../../teklif-print/[id]/PrintToolbar";
 import { calculateTlEquivalent, fetchTcmbTodayRates, normalizeParaBirimi } from "@/lib/tcmbRates";
+import { loadBankaBilgileri } from "@/lib/proformaBank";
+import { quoteLanguage, quoteNumber } from "@/lib/quoteLocale";
 
 export const metadata = { title: "Proforma Fatura" };
-
-function fmtMoney(value: unknown) {
-  const n = Number(value || 0);
-  return n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-// Banka/IBAN bilgileri — env ile override edilebilir, aksi halde varsayılan.
-// Müşteri portalına kopyalandığında bu listeyi consumer kendisi verebilir.
-function loadBankaBilgileri(): BankaBilgi[] {
-  const raw = process.env.PROFORMA_BANKA_JSON;
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed as BankaBilgi[];
-    } catch (e) {
-      console.warn("proforma: PROFORMA_BANKA_JSON parse hatası:", e);
-    }
-  }
-  return [];
-}
 
 export default async function ProformaPrintPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ print?: string; pdfMode?: string }>;
+  searchParams?: Promise<{ print?: string; pdfMode?: string; lang?: string }>;
 }) {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
@@ -46,6 +27,7 @@ export default async function ProformaPrintPage({
   const sp = searchParams ? await searchParams : {};
   const autoPrint = sp.print === "1";
   const pdfMode = sp.pdfMode === "1";
+  const language = quoteLanguage(sp.lang);
   const idNum = Number(id);
   if (!Number.isFinite(idNum)) {
     return <div style={{ padding: 40, fontFamily: "system-ui" }}>Geçersiz proforma.</div>;
@@ -76,11 +58,11 @@ export default async function ProformaPrintPage({
   const satirRes = await pool.request()
     .input("id", idNum)
     .query(`
-      SELECT HizmetAdi, Adet, BirimFiyat AS Fiyat, ParaBirimi, Iskonto,
-             RaporNoListesi AS Notlar
-      FROM ProformaKalem
-      WHERE ProformaID = @id
-      ORDER BY ID
+      SELECT k.HizmetAdi, s.AdEn AS HizmetAdiEn, k.Adet, k.BirimFiyat AS Fiyat, k.ParaBirimi, k.Iskonto
+      FROM ProformaKalem k
+      LEFT JOIN StokAnalizListesi s ON s.ID = k.HizmetID
+      WHERE k.ProformaID = @id
+      ORDER BY k.ID
     `);
   const satirlar = satirRes.recordset as ProformaSatir[];
 
@@ -94,7 +76,10 @@ export default async function ProformaPrintPage({
       const rate = rates[paraBirimi]?.forexBuying;
       const tl = calculateTlEquivalent(h.GenelToplam, paraBirimi, rates);
       if (rate && tl != null) {
-        tlEquivalentNote = `${fmtMoney(tl)} TL (TCMB döviz alış: 1 ${paraBirimi} = ${fmtMoney(rate)} TL)`;
+        const unit = language === "en" ? "TRY" : "TL";
+        const label = language === "en" ? "CBRT buying rate" : "TCMB döviz alış";
+        const rateText = rate.toLocaleString(language === "en" ? "en-GB" : "tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+        tlEquivalentNote = `${quoteNumber(tl, language)} ${unit} (${label}: 1 ${paraBirimi} = ${rateText} ${unit})`;
       }
     } catch (e) {
       console.warn("proforma print: TCMB kuru alınamadı:", e);
@@ -123,16 +108,26 @@ export default async function ProformaPrintPage({
   return (
     <ProformaPrintDocument
       header={header}
+      language={language}
       satirlar={satirlar}
       sirketAdi={sirketAdi}
       sirketEmail={sirketEmail}
       bankaBilgileri={bankaBilgileri}
       tlEquivalentNote={tlEquivalentNote}
       toolbar={!pdfMode ? (
-        <PrintToolbar
-          pdfUrl={`/api/proforma-print/${encodeURIComponent(id)}/pdf?download=1`}
-          autoPrint={autoPrint}
-        />
+        <div className="toolbar proforma-controls">
+          <PrintToolbar
+            pdfUrl={`/api/proforma-print/${encodeURIComponent(id)}/pdf?download=1&lang=${language}`}
+            autoPrint={autoPrint}
+          />
+          <nav aria-label="Proforma dili">
+            {(["tr", "en"] as const).map(lang => (
+              <a key={lang} href={`?lang=${lang}`} aria-current={language === lang ? "page" : undefined}>
+                {lang.toUpperCase()}
+              </a>
+            ))}
+          </nav>
+        </div>
       ) : undefined}
     />
   );

@@ -18,6 +18,12 @@ const pool={request(){const args={};return {input(k,v){args[k]=v;return this},as
  if(sql.startsWith('SHOW COLUMNS'))return {recordset:[{Field:'DetailsJson'}]};
  if(sql.startsWith('SELECT * FROM RootTedarikci'))return {recordset:[{ID:7,Ad:'Test Firma',Kimin:'Spektrotek'}]};
  if(sql.startsWith('SELECT ID,CustomerID FROM SktCrmService'))return {recordset:saved.filter(r=>r.RequestKey===args.Key)};
+ if(sql.startsWith('UPDATE SktCrmService SET')){
+   assert.match(sql,/WHERE ID=@ServiceID AND CustomerID=@Customer/);
+   const row=saved.find(r=>r.ID===args.ServiceID&&r.CustomerID===args.Customer);
+   if(row)Object.assign(row,args);
+   return {rowsAffected:[row?1:0]};
+ }
  if(sql.startsWith('INSERT INTO SktCrmService (')){if(saved.some(r=>r.RequestKey===args.Key))throw Error('duplicate');saved.push({ID:11,CustomerID:args.Customer,RequestKey:args.Key,...args});return {recordset:[]};}
  if(sql.startsWith('SELECT ServiceID,PayloadHash,Status'))return {recordset:jobs.filter(r=>r.RequestKey===args.Key)};
  if(sql.startsWith('INSERT INTO SktCrmServiceMail')){if(jobs.some(r=>r.RequestKey===args.Key))throw Error('duplicate');jobs.push({ServiceID:args.Service,PayloadHash:args.Hash,RequestKey:args.Key,Status:'Hazırlanıyor'});return {recordset:[]};}
@@ -28,10 +34,18 @@ mock('lib/db.ts',{__esModule:true,default:Promise.resolve(pool),cosmoPool:Promis
 mock('lib/mysqlCompat.ts',{hasMysqlConfig:()=>true});
 mock('lib/spektrotek/customerAliases.ts',{resolveCustomerId:async id=>id});
 mock('lib/settings.ts',{getAllSettings:async()=>({MAIL_HOST:'smtp.example.com',MAIL_USER:'test@example.com',MAIL_PASS:'test'})});
-require('nodemailer').createTransport=()=>({sendMail:async p=>{smtpCalls++;assert.equal(p.attachments[0].contentType,'application/pdf');assert.equal(p.to[0],'recipient@example.com');if(mode==='uncertain')throw Error('socket timeout');return {accepted:p.to.concat(p.cc),rejected:[]}}});
+require('nodemailer').createTransport=()=>({sendMail:async p=>{smtpCalls++;assert.equal(p.from,'servis@spektrotek.com');assert.equal(p.attachments[0].contentType,'application/pdf');assert.equal(p.to[0],'recipient@example.com');if(mode==='uncertain')throw Error('socket timeout');return {accepted:p.to.concat(p.cc),rejected:[]}}});
 (async()=>{
  const {saveService}=require('../lib/spektrotek/customerWorkspace.ts');
  assert.equal(await saveService(7,input,'2'),11);assert.equal(await saveService(7,input,'2'),11);assert.equal(saved.length,1);
+ const revision={...input,serviceId:11,workDone:'Düzeltme',status:'Tamamlandı'};
+ assert.equal(await saveService(7,revision,'3'),11);
+ assert.equal(saved[0].Work,revision.workDone);
+ assert.equal(JSON.parse(saved[0].Details).status,revision.status);
+ assert.equal(saved[0].RequestKey,key);
+ await assert.rejects(saveService(7,{...revision,serviceId:12},'3'));
+ await assert.rejects(saveService(7,{...revision,serviceId:null},'3'));
+ assert.equal(saved.length,1);
  assert.equal(JSON.parse(saved[0].Details).recommendations,'Tekrar kontrol');
  const data={report:{ID:11,CustomerID:7,ReportDate:input.date,Device:input.device,SerialNo:input.serial,WorkDone:input.workDone,Parts:input.parts,Technician:input.technician,DetailsJson:JSON.stringify(input)},customer:{name:'Test Firma',address:'Test Adres'}};
  const html=serviceReportDocument(data.report,data.customer,'data:image/png;base64,');

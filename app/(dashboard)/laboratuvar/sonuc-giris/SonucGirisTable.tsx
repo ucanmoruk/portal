@@ -1,5 +1,6 @@
 "use client";
 import { workspaceFetch } from "@/lib/numuneWorkspaceClient";
+import { currentLabYear, labTerminYears } from "@/lib/labTerminYears";
 
 import { useState, useEffect, useCallback, useRef, Fragment } from "react";
 import styles from "@/app/styles/table.module.css";
@@ -170,7 +171,7 @@ export default function SonucGirisTable() {
   const [limit, setLimit]             = useState(10);
   const [totalPages, setTotalPages]   = useState(1);
   const [search, setSearch]           = useState("");
-  const [year, setYear]               = useState("2026");
+  const [year, setYear]               = useState(currentLabYear);
   const [durumFilter, setDurumFilter] = useState<DurumFilter>("YeniDevam");
   const [loading, setLoading]         = useState(true);
   const [transitioning, setTrans]     = useState(false);
@@ -250,10 +251,11 @@ export default function SonucGirisTable() {
     }
   }, []);
 
-  useEffect(() => { fetchData(1, "", limit, "2026", "YeniDevam", { clearFirst: true }); }, []);
+  useEffect(() => { fetchData(1, "", limit, year, "YeniDevam", { clearFirst: true }); }, []);
 
   useEffect(() => {
     if (!didMount.current) { didMount.current = true; return; }
+    if (searchTimer.current) clearTimeout(searchTimer.current);
     fetchData(page, search, limit, year, durumFilter, { clearFirst: false });
   }, [page, limit, year, durumFilter]);
 
@@ -458,7 +460,7 @@ export default function SonucGirisTable() {
             style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid var(--color-border)", background: "var(--color-bg)", fontSize: "0.75rem", cursor: "pointer" }}
           >
             <option value="">Tüm Yıllar</option>
-            {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
+            {labTerminYears().map(y => <option key={y} value={y}>{y}</option>)}
           </select>
           <select
             value={durumFilter}

@@ -124,17 +124,17 @@ export default function TeklifPrintDocument({
   // ── Hesaplamalar ──
   const kdvOran = quoteVatRate(h.KdvOran);
   const genelIsk = Number.parseFloat(String(h.GenelIskonto ?? "")) || 0;
-  let araToplam = 0;
+  let toplam = 0;
   for (const s of satirlar) {
     const adet = Number.parseInt(String(s.Adet ?? ""), 10) || 1;
     const fiyat = numOrNull(s.Fiyat) ?? 0;
     const iskonto = Number.parseFloat(String(s.Iskonto ?? "")) || 0;
-    araToplam += adet * fiyat * (1 - iskonto / 100);
+    toplam += adet * fiyat * (1 - iskonto / 100);
   }
-  const iskontoTutar = araToplam * genelIsk / 100;
-  const tutar = araToplam - iskontoTutar;
-  const kdvTutar = tutar * kdvOran / 100;
-  const genelToplam = tutar + kdvTutar;
+  const iskontoTutar = toplam * genelIsk / 100;
+  const araToplam = toplam - iskontoTutar;
+  const kdvTutar = araToplam * kdvOran / 100;
+  const genelToplam = araToplam + kdvTutar;
 
   // Çoğunluk para birimi
   const pbCount: Record<string, number> = {};
@@ -274,6 +274,7 @@ export default function TeklifPrintDocument({
 
         /* ───── Toplam kutusu ────────────────────────────────────────── */
         .totals {
+          break-inside: avoid;
           margin-top: 5mm;
           border: 2px solid #4A46E5;
           border-radius: 0;
@@ -452,14 +453,20 @@ export default function TeklifPrintDocument({
           {/* ───── Toplamlar ───── */}
           <div className="totals">
             <div className="totals-row" style={{ paddingTop: "12px" }}>
-              <span className="totals-label">{t("Ara Toplam:")}</span>
-              <span className="totals-value">{fmt(araToplam)} {fmtPb(pb)}</span>
+              <span className="totals-label">{t("Toplam:")}</span>
+              <span className="totals-value">{fmt(toplam)} {fmtPb(pb)}</span>
             </div>
             {genelIsk > 0 && (
-              <div className="totals-row">
-                <span className="totals-label">{t("İskonto")} ({quotePercent(genelIsk, language)}):</span>
-                <span className="totals-value">{fmt(iskontoTutar)} {fmtPb(pb)}</span>
-              </div>
+              <>
+                <div className="totals-row">
+                  <span className="totals-label">{t("İskonto")} ({quotePercent(genelIsk, language)}):</span>
+                  <span className="totals-value">{fmt(iskontoTutar)} {fmtPb(pb)}</span>
+                </div>
+                <div className="totals-row">
+                  <span className="totals-label">{t("Ara Toplam:")}</span>
+                  <span className="totals-value">{fmt(araToplam)} {fmtPb(pb)}</span>
+                </div>
+              </>
             )}
             <div className="totals-row">
               <span className="totals-label">{t("KDV")} ({quotePercent(kdvOran, language)}):</span>

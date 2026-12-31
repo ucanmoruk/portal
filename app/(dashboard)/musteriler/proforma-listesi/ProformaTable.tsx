@@ -70,6 +70,7 @@ export default function ProformaTable() {
   const [total, setTotal] = useState(0);
   const [summary, setSummary] = useState<{ paraBirimi: string; toplam: number; adet: number }[]>([]);
   const [detail, setDetail] = useState<any | null>(null);
+  const [printLanguage, setPrintLanguage] = useState("tr");
   const [faturaTarget, setFaturaTarget] = useState<ProformaRow | null>(null);
   const [faturaForm, setFaturaForm] = useState({ faturaNo: "", faturaTarihi: "", tutar: "", paraBirimi: "TRY" });
   const [faturaSaving, setFaturaSaving] = useState(false);
@@ -111,6 +112,7 @@ export default function ProformaTable() {
       setError(json.error || "Proforma açılamadı.");
       return;
     }
+    setPrintLanguage("tr");
     setDetail(json.header);
   }
 
@@ -334,15 +336,19 @@ export default function ProformaTable() {
                 </p>
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                <a className={styles.cancelBtn} href={`/api/proforma-print/${detail.ID}/pdf?download=1`} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>PDF İndir</a>
-                <a className={styles.cancelBtn} href={`/proforma-print/${detail.ID}`} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>Yeni Pencerede Aç</a>
-                <button className={styles.cancelBtn} onClick={sendMail}>Mail Gönder</button>
+                <select className={styles.cancelBtn} aria-label="Proforma çıktı dili" value={printLanguage} onChange={e => setPrintLanguage(e.target.value)}>
+                  <option value="tr">Türkçe</option>
+                  <option value="en">English</option>
+                </select>
+                <a className={styles.cancelBtn} href={`/api/proforma-print/${detail.ID}/pdf?download=1&lang=${printLanguage}`} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>PDF İndir</a>
+                <a className={styles.cancelBtn} href={`/proforma-print/${detail.ID}?lang=${printLanguage}`} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>Yeni Pencerede Aç</a>
+                <button className={styles.cancelBtn} onClick={sendMail}>Mail Gönder{printLanguage === "en" ? " (TR)" : ""}</button>
                 <button className={styles.saveBtn} onClick={() => setDetail(null)}>Kapat</button>
               </div>
             </div>
             <iframe
               title="Proforma önizleme"
-              src={`/proforma-print/${detail.ID}?pdfMode=1`}
+              src={`/proforma-print/${detail.ID}?pdfMode=1&lang=${printLanguage}`}
               style={{ width: "100%", height: "72vh", border: "1px solid var(--color-border-light)", borderRadius: 8, background: "#fff" }}
             />
           </div>

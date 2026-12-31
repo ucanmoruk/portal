@@ -67,6 +67,49 @@ async function run() {
     await page.getByRole('option', { name: /Hata Firma.*manuel devam et/ }).click();
     await page.getByRole('button', { name: 'Manuel talep formunu kapat' }).click();
     assert.equal(rows.length, 2); assert.deepEqual(errors, []);
+    const deletions = [];
+    rows.push(...Array.from({ length: 28 }, (_, i) => ({
+      ...rows[0], id: i + 3, version: i + 5, subject: `Toplu talep ${i}`,
+      potential: i !== 1, mailState: i === 0 ? 'Belirsiz' : 'Taslak',
+    })));
+    await page.route('https://unique.test/api/unique-talep/*', async route => {
+      const request = route.request();
+      const id = Number(request.url().split('/').pop());
+      deletions.push([request.method(), id, request.postDataJSON().version]);
+      if (id === 5 && deletions.filter(([, key]) => key === id).length === 1) {
+        return route.fulfill({ status: 409, json: { error: 'Kayıt güncellendi.' } });
+      }
+      return route.fulfill({ json: { success: true } });
+    });
+    await page.getByRole('button', { name: 'Yenile', exact: true }).click();
+    await page.getByLabel('Görünüm').selectOption('all');
+    await page.getByPlaceholder('Firma, konu veya e-posta').fill('Toplu talep');
+    await page.getByText('28 kayıt · 1/2').waitFor();
+    const remove = page.getByRole('button', { name: /^Seçilenleri sil/ });
+    assert(await remove.isDisabled());
+    await page.getByRole('button', { name: 'Filtredeki tümünü seç' }).click();
+    assert.match(await remove.innerText(), /\(27\)/);
+    const confirmations = [];
+    page.once('dialog', dialog => { confirmations.push(dialog.message()); return dialog.dismiss(); });
+    await remove.click();
+    assert.match(confirmations[0], /27 talep/);
+    assert.equal(deletions.length, 0);
+    page.once('dialog', dialog => dialog.accept());
+    await remove.click();
+    await page.getByRole('status').filter({ hasText: '26 talep listeden silindi.' }).waitFor();
+    assert.match(await page.getByRole('alert').innerText(), /1 talep silinemedi.*Kayıt güncellendi/);
+    assert.deepEqual(deletions.sort((a, b) => a[1] - b[1]), rows.slice(3).map(r => ['DELETE', r.id, r.version]));
+    assert(await page.getByLabel('Toplu talep 0 e-postasını seç').isDisabled());
+    assert(await page.getByLabel('Toplu talep 2 e-postasını seç').isChecked());
+    assert.match(await remove.innerText(), /\(1\)/);
+    page.once('dialog', dialog => dialog.accept());
+    await remove.click();
+    await page.getByText('1 talep listeden silindi.', { exact: true }).waitFor();
+    assert(await remove.isDisabled());
+    await page.getByPlaceholder('Firma, konu veya e-posta').fill('');
+    await page.getByText('3 kayıt · 1/1').waitFor();
+    assert.deepEqual(errors, []);
+    console.log('PASS: bulk delete across pages, cancellation, version check, partial failure, retry, locked and filtered records.');
     console.log('PASS Unique manual browser: registered company search/keyboard and mouse selection, autofill/linking, stale selection removal, manual fallback on no result/error, open/fill form, responsive layout, failed-save preservation, stable retry ID, create/list visibility, detail link and cancel. Synthetic API only.');
   } finally { await browser.close(); }
 }

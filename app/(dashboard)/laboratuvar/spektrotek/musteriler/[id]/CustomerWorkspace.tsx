@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import ListPagination from '../../_components/ListPagination';
-import { serviceTypes, serviceStatuses, serviceDetails } from '@/lib/spektrotek/serviceReport';
+import { serviceTypes, serviceStatuses, serviceDetails, type ServiceRecord } from '@/lib/spektrotek/serviceReport';
 import { formatQuantity } from '@/lib/formatQuantity';
 import QuoteComposer from '../../_components/QuoteComposer';
 import RecordDialog,{type PreviewRecord} from '../../_components/RecordDialog';
@@ -55,7 +55,19 @@ export default function CustomerWorkspace({ id, can }: { id: number; can: Record
     node?.showModal();
     return () => node?.close();
   },[modal]);
+  const [editingServiceId,setEditingServiceId] = useState<number | null>(null);
+  function editService(report: ServiceRecord) {
+    setPreview(null);
+    open('service');
+    setEditingServiceId(report.ID);
+    setForm(current => ({
+      ...current, ...serviceDetails(report.DetailsJson),
+      date: report.ReportDate, device: report.Device, serial: report.SerialNo ?? '',
+      technician: report.Technician ?? '', workDone: report.WorkDone, parts: report.Parts ?? '',
+    }));
+  }
   function open(kind:Kind) {
+    setEditingServiceId(null);
     if(kind==='quote'){setQuoteOpen(true);return;}
     setFormError('');setModal(kind);setProfile(data?.customer || null);
     setForm({subject:'',description:'',requestId:'',device:'',serial:'',workDone:'',parts:'',technician:'',date:today(),requestKey:crypto.randomUUID(),orderId:'',serviceType:'Arıza',status:'Tamamlandı',issue:'',recommendations:'',contact:data?.customer.authorizedPerson||'',location:data?.customer.address||'',nextServiceDate:''});
@@ -69,7 +81,7 @@ export default function CustomerWorkspace({ id, can }: { id: number; can: Record
         const result = await updateCustomer(String(id),profile);
         if (!result.success) throw new Error('Profil kaydedilemedi.');
       } else {
-        const res = await fetch(`/api/spektrotek/customers/${id}`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,items,order,kind:modal})});
+        const res = await fetch(`/api/spektrotek/customers/${id}`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,items,order,kind:modal,serviceId:modal==='service'?editingServiceId??undefined:undefined})});
         const result = await res.json();
         if (!res.ok) throw new Error(result.error || 'Kayıt oluşturulamadı.');
         if (result.serviceId) setPreview({kind:'service',id:String(result.serviceId)});
@@ -129,8 +141,8 @@ export default function CustomerWorkspace({ id, can }: { id: number; can: Record
       </tbody></table></div><ListPagination page={page} totalPages={Math.ceil(filtered.length/15)} total={filtered.length} onPageChange={setPage}/>
     </section>}
     {quoteOpen&&<QuoteComposer customer={c} onClose={()=>setQuoteOpen(false)} onCreated={id=>{setQuoteOpen(false);setPreview({kind:'quote',id});setTab('quotes');void load();}}/>}
-    <RecordDialog key={preview?`${preview.kind}:${preview.id}`:'closed'} record={preview} onClose={()=>{setPreview(null);void load();}}/>
-    {modal&&<dialog ref={dialog} className={`${styles.modal} ${ui.dialog} ${modal==='order'||modal==='service' ? ui.orderDialog : ''}`} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();if(!saving)setModal(null);}}><div className={styles.modalHeader}><div><h2 id="dialog-title" className={styles.modalTitle}>{labels[modal]}</h2><p className={styles.subtitle}>{c.name}</p></div><button aria-label="Kapat" className={styles.modalClose} disabled={saving} onClick={()=>setModal(null)}><X size={20}/></button></div>
+    <RecordDialog onEditService={can['spektrotek.servis']?editService:undefined} key={preview?`${preview.kind}:${preview.id}`:'closed'} record={preview} onClose={()=>{setPreview(null);void load();}}/>
+    {modal&&<dialog ref={dialog} className={`${styles.modal} ${ui.dialog} ${modal==='order'||modal==='service' ? ui.orderDialog : ''}`} aria-labelledby="dialog-title" onCancel={e=>{e.preventDefault();if(!saving)setModal(null);}}><div className={styles.modalHeader}><div><h2 id="dialog-title" className={styles.modalTitle}>{modal==='service'&&editingServiceId ? `Servis raporunu revize et · SR-${editingServiceId}` : labels[modal]}</h2><p className={styles.subtitle}>{c.name}</p></div><button aria-label="Kapat" className={styles.modalClose} disabled={saving} onClick={()=>setModal(null)}><X size={20}/></button></div>
       {formError&&<p role="alert" className={ui.error}>{formError}</p>}
       {modal==='invoice'?<>
         <label className={styles.formLabel} htmlFor="invoice-order">Faturalanacak sipariş</label><select id="invoice-order" className={styles.formSelect} value={form.orderId} onChange={e=>setForm({...form,orderId:e.target.value})}><option value="">Sipariş seçin</option>{data.orders.filter(r=>!r.FaturaNo).map(r=><option key={r.ID} value={r.ID}>{r.TalepNo}</option>)}</select>
@@ -153,7 +165,7 @@ export default function CustomerWorkspace({ id, can }: { id: number; can: Record
           <div className={styles.formGroup}><label className={styles.formLabel} htmlFor="serviceStatus">İşlem sonucu</label><select id="serviceStatus" className={styles.formSelect} value={form.status} onChange={e=>setForm({...form,status:e.target.value})}>{serviceStatuses.map(v=><option key={v}>{v}</option>)}</select></div>
           {textarea('issue','Bildirilen arıza / servis talebi')}{textarea('workDone','Yapılan işlemler ve bulgular',true)}{textarea('parts','Kullanılan parçalar / sarflar')}{textarea('recommendations','Öneriler ve takip işlemleri')}{field('nextServiceDate','Sonraki servis tarihi','date')}
         </>}
-        <div className={styles.formActions}><button type="button" className={styles.btn} disabled={saving} onClick={()=>setModal(null)}>İptal</button><button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={saving||(modal==='quote'&&!data.requests.length)}>{saving?'Kaydediliyor…':modal==='profile'?'Değişiklikleri kaydet':modal==='service'?'Kaydet ve raporu aç':'Oluştur'}</button></div>
+        <div className={styles.formActions}><button type="button" className={styles.btn} disabled={saving} onClick={()=>setModal(null)}>İptal</button><button type="submit" className={`${styles.btn} ${styles.btnPrimary}`} disabled={saving||(modal==='quote'&&!data.requests.length)}>{saving?'Kaydediliyor…':modal==='profile'||(modal==='service'&&editingServiceId)?'Değişiklikleri kaydet':modal==='service'?'Kaydet ve raporu aç':'Oluştur'}</button></div>
       </form>}
     </dialog>}
   </div>;

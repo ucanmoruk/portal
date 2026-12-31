@@ -1,5 +1,7 @@
 "use client";
+import RaporIslemleri from "../RaporIslemleri";
 import { workspaceFetch } from "@/lib/numuneWorkspaceClient";
+import { currentLabYear, labTerminYears } from "@/lib/labTerminYears";
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import styles from "@/app/styles/table.module.css";
@@ -150,25 +152,6 @@ const formatTarih = (t: string | null) => {
   return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleDateString("tr-TR");
 };
 
-// Revno metin ("0","1",…) → sayı (boş/geçersiz → 0)
-const parseRev = (v?: string | null): number => {
-  const n = parseInt(String(v ?? "0").trim(), 10);
-  return Number.isFinite(n) ? n : 0;
-};
-
-// Revize açıklama cümlesi — dış takip kodu (UGAM/…) kullanılır, iç RaporNo değil.
-// Kod SABİT kalır, revizyon /NN suffix'iyle gösterilir (disRaporLabel biçimi):
-// [DışKod]/[EskiRev] ... revize edilmiştir. … Geçerli rapor numarası [DışKod]/[YeniRev].
-const revLabel = (kod: string, rev: number): string => `${kod}-${String(rev).padStart(2, "0")}`;
-const buildRevizeCumle = (kod: string, eskiRev: number, sebep: string): string => {
-  const s = sebep.trim() || "……";
-  return `${revLabel(kod, eskiRev)} numaralı rapor ${s} sebebi ile revize edilmiştir. ` +
-    `${revLabel(kod, eskiRev)} numaralı rapor geçersizdir. Geçerli rapor numarası ${revLabel(kod, eskiRev + 1)}.`;
-};
-
-// Revize cümlesinde kullanılacak takip kodu: dış kod (UGAM/…) varsa o, yoksa RaporNo.
-const revizeTakipKodu = (r: RaporRow): string => (r.DisRaporKodu?.trim() || r.RaporNo);
-
 const isEnglishFormat = (format: string) => baseReportFormat(format) !== String(format || "").trim();
 
 function isPublishedForFormat(row: RaporRow | undefined, format: string) {
@@ -215,7 +198,7 @@ export default function OnayliRaporTable() {
   const [limit, setLimit]     = useState(20);
   const [totalPages, setTotalPages] = useState(1);
   const [search, setSearch]   = useState("");
-  const [year, setYear]       = useState("2026");
+  const [year, setYear]       = useState(currentLabYear);
   // İlk girişte sadece "Onaylandı" görünür. Tüm / Gönderildi / Arşiv kullanıcı seçimiyle açılır.
   const [durum, setDurum]     = useState<"" | "Onaylandı" | "Ödeme bekliyor" | "Yayınlandı" | "Arşiv">("Onaylandı");
   const [raporTuru, setRaporTuru] = useState("");
@@ -233,12 +216,6 @@ export default function OnayliRaporTable() {
   const [bulkBusy, setBulkBusy] = useState<"arsivle" | "odeme" | "mail" | "yayinla" | "indir" | null>(null);
   const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
   const [reportLanguage, setReportLanguage] = useState<ReportLanguageChoice>("tr");
-
-  // Revize modal
-  const [revizeRow, setRevizeRow] = useState<RaporRow | null>(null);
-  const [revizeSebep, setRevizeSebep] = useState("");
-  const [revizeBusy, setRevizeBusy] = useState(false);
-  const [revizeError, setRevizeError] = useState("");
 
   // Mail modal
   const [mailOpen, setMailOpen] = useState(false);
@@ -295,6 +272,7 @@ export default function OnayliRaporTable() {
 
   useEffect(() => {
     if (!didMount.current) { didMount.current = true; return; }
+    if (searchTimer.current) clearTimeout(searchTimer.current);
     fetchData(page, search, limit, year, durum, raporTuru, { clearFirst: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, limit, year, durum, raporTuru]);
@@ -385,41 +363,6 @@ export default function OnayliRaporTable() {
     }
   };
 
-  // Revize modalını aç
-  const openRevize = (row: RaporRow) => {
-    setRevizeRow(row);
-    setRevizeSebep("");
-    setRevizeError("");
-  };
-
-  // Revize onayla. Açıklama boşsa Revno artmadan düzenlemeye açılır.
-  const handleRevizeSubmit = async () => {
-    if (!revizeRow) return;
-    const sebep = revizeSebep.trim();
-    const row = revizeRow;
-    const eskiRev = parseRev(row.Revno);
-    const aciklama = sebep ? buildRevizeCumle(revizeTakipKodu(row), eskiRev, sebep) : "";
-    setRevizeBusy(true);
-    setRevizeError("");
-    try {
-      const res = await workspaceFetch(`/api/rapor-takip/${row.NkrID}/revize`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ format: row.RaporFormati, aciklama }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Revize başarısız");
-      // Rapor artık onaylılar listesinden çıktı → bu listeden çıkar.
-      setRows(prev => prev.filter(r => !(r.NkrID === row.NkrID && r.RaporFormati === row.RaporFormati)));
-      setTotal(t => Math.max(0, t - 1));
-      setRevizeRow(null);
-    } catch (e: any) {
-      setRevizeError(e.message || "Revize başarısız");
-    } finally {
-      setRevizeBusy(false);
-    }
-  };
-
   const goTo = (p: number) => { if (p >= 1 && p <= totalPages) setPage(p); };
   const pageNums = (): (number | "…")[] => {
     if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -438,7 +381,7 @@ export default function OnayliRaporTable() {
 
   // Grid: [✓] [Kabul] [Termin] [Evrak] [Rapor No] [Firma/Proje·Numune — geniş] [Rapor Türü] [Durum] [Fatura] [PDF ikon] [Mail ikon]
   // Sol blok sıkışık, orta blok geniş, sağ blok sıkışık ve sona ikon butonlar
-  const gridCols = "28px 86px 86px 86px 110px 1fr 90px 100px 110px 38px 38px 38px 38px";
+  const gridCols = "28px 86px 86px 86px 110px 1fr 90px 100px 110px 38px 38px 116px 38px";
 
   const allSelected = visibleRows.length > 0 && visibleRows.every(r => selectedKeys.has(`${r.NkrID}__${r.RaporFormati}`));
   const someSelected = selectedKeys.size > 0;
@@ -834,7 +777,7 @@ export default function OnayliRaporTable() {
           <select value={year} onChange={e => { setYear(e.target.value); setPage(1); }}
             style={{ padding: "6px 8px", borderRadius: 6, border: "1px solid var(--color-border)", background: "var(--color-bg)", fontSize: "0.75rem", cursor: "pointer" }}>
             <option value="">Tüm Yıllar</option>
-            {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
+            {labTerminYears().map(y => <option key={y} value={y}>{y}</option>)}
           </select>
 
           {/* Rapor Türü */}
@@ -1129,28 +1072,18 @@ export default function OnayliRaporTable() {
                   </button>
                 )}
               </div>
-              {/* Revize — ikon buton */}
-              <div style={{ display: "flex", justifyContent: "center" }}>
-                <button
-                  type="button"
-                  title="Raporu revize et (Rev. No artar, dış kod sabit, numune Kabul Bekleyenler'e döner)"
-                  onClick={() => openRevize(row)}
-                  style={{
-                    width: 30, height: 30,
-                    border: "1px solid #ff950055",
-                    borderRadius: 7,
-                    background: "transparent",
-                    color: "#c06800",
-                    cursor: "pointer",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                    padding: 0,
-                  }}
-                >
-                  <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14">
-                    <path d="M15.312 6.687a5.5 5.5 0 0 0-9.2 2.06.75.75 0 0 1-1.42-.48 7 7 0 0 1 11.68-2.64l.63-.63A.6.6 0 0 1 18 5.42V8.6a.6.6 0 0 1-.6.6h-3.18a.6.6 0 0 1-.42-1.02l.9-.9ZM4.688 13.313a5.5 5.5 0 0 0 9.2-2.06.75.75 0 0 1 1.42.48 7 7 0 0 1-11.68 2.64l-.63.63A.6.6 0 0 1 2 14.58V11.4a.6.6 0 0 1 .6-.6h3.18a.6.6 0 0 1 .42 1.02l-.9.9Z"/>
-                  </svg>
-                </button>
-              </div>
+              <RaporIslemleri
+                id={row.NkrID}
+                format={row.RaporFormati}
+                code={row.DisRaporKodu?.trim() || row.RaporNo}
+                rev={row.Revno}
+                onDone={() => {
+                  setSelectedKeys(new Set());
+                  const nextPage = total === (page - 1) * limit + 1 && page > 1 ? page - 1 : page;
+                  if (nextPage !== page) setPage(nextPage);
+                  else void fetchData(page, search, limit, year, durum, raporTuru, { clearFirst: false });
+                }}
+              />
               {/* Önizleme — ikon buton (rapor render sayfasını yeni sekmede açar) */}
               <div style={{ display: "flex", justifyContent: "center", gap: 6 }}>
                 <a
@@ -1328,97 +1261,6 @@ export default function OnayliRaporTable() {
                 }}
               >
                 {bulkBusy === "mail" ? "Gönderiliyor…" : "Gönder"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Revize Modal */}
-      {revizeRow && (
-        <div
-          onClick={() => !revizeBusy && setRevizeRow(null)}
-          style={{
-            position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            zIndex: 1000, padding: 20,
-          }}
-        >
-          <div
-            onClick={e => e.stopPropagation()}
-            style={{
-              background: "var(--color-surface)", borderRadius: 14, padding: 22,
-              width: "100%", maxWidth: 560, boxShadow: "0 20px 60px rgba(0,0,0,0.3)",
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-              <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>Raporu Revize Et</h3>
-              <button
-                type="button"
-                onClick={() => !revizeBusy && setRevizeRow(null)}
-                style={{ border: "none", background: "transparent", fontSize: "1.3rem", cursor: revizeBusy ? "wait" : "pointer", color: "var(--color-text-secondary)", lineHeight: 1 }}
-              >×</button>
-            </div>
-            <p style={{ margin: "0 0 14px", fontSize: "0.82rem", color: "var(--color-text-secondary)" }}>
-              Rapor <strong>{revizeTakipKodu(revizeRow)}</strong>
-              {revizeRow.DisRaporKodu?.trim() && <span style={{ color: "var(--color-text-tertiary)" }}> (No {revizeRow.RaporNo})</span>}
-              {" "}· {displayFormat(revizeRow.RaporFormati)} —
-              {revizeSebep.trim()
-                ? <>{" "}Rev.{parseRev(revizeRow.Revno)} → <strong>Rev.{parseRev(revizeRow.Revno) + 1}</strong>. Dış kod sabit kalır; numune "Kabul Bekleyenler"e döner ve tekrar yayınlanınca güncel revizyon geçerli olur.</>
-                : <>{" "}Açıklama boş bırakılırsa Rev.{parseRev(revizeRow.Revno)} korunur; rapor onay alanına geri döner ve numune formu düzenlemeye açılır.</>}
-            </p>
-
-            <label style={{ fontSize: "0.8rem", fontWeight: 600, display: "block", marginBottom: 6 }}>
-              Revize Sebebi <span style={{ color: "var(--color-text-tertiary)", fontWeight: 500 }}>(boş bırakılırsa sadece düzenlemeye açılır)</span>
-            </label>
-            <textarea
-              value={revizeSebep}
-              onChange={e => setRevizeSebep(e.target.value)}
-              disabled={revizeBusy}
-              rows={2}
-              placeholder="ör. numune adının hatalı girilmesi"
-              style={{ width: "100%", padding: "8px 10px", borderRadius: 7, border: "1px solid var(--color-border)", fontSize: "0.85rem", background: "var(--color-surface)", resize: "vertical", fontFamily: "inherit" }}
-            />
-
-            <div style={{ marginTop: 12, fontSize: "0.72rem", fontWeight: 600, color: "var(--color-text-tertiary)", marginBottom: 4 }}>
-              Açıklama (otomatik):
-            </div>
-            <div style={{ fontSize: "0.82rem", lineHeight: 1.5, padding: "10px 12px", background: "var(--color-surface-2)", borderRadius: 8, color: "var(--color-text-primary)" }}>
-              {revizeSebep.trim()
-                ? buildRevizeCumle(revizeTakipKodu(revizeRow), parseRev(revizeRow.Revno), revizeSebep)
-                : "Revizyon numarası ve revizyon açıklaması değişmeden, rapor onay alanına geri alınacak."}
-            </div>
-
-            {revizeError && (
-              <div style={{ marginTop: 12, color: "#c00", fontSize: "0.8rem", padding: "8px 10px", background: "#ff3b3010", borderRadius: 7 }}>
-                {revizeError}
-              </div>
-            )}
-
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 18 }}>
-              <button
-                type="button"
-                onClick={() => setRevizeRow(null)}
-                disabled={revizeBusy}
-                style={{
-                  padding: "8px 14px", borderRadius: 7, border: "1px solid var(--color-border)",
-                  background: "transparent", color: "var(--color-text-secondary)",
-                  fontSize: "0.85rem", fontWeight: 600, cursor: revizeBusy ? "wait" : "pointer",
-                }}
-              >Vazgeç</button>
-              <button
-                type="button"
-                onClick={handleRevizeSubmit}
-                disabled={revizeBusy}
-                style={{
-                  padding: "8px 14px", borderRadius: 7, border: "none",
-                  background: "#c06800", color: "#fff",
-                  fontSize: "0.85rem", fontWeight: 700,
-                  cursor: revizeBusy ? "wait" : "pointer",
-                  opacity: 1,
-                }}
-              >
-                {revizeBusy ? "İşleniyor…" : (revizeSebep.trim() ? "Revize Et" : "Düzenlemeye Aç")}
               </button>
             </div>
           </div>

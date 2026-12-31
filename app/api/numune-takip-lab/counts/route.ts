@@ -1,4 +1,5 @@
 import { approvalFormatSql } from "@/lib/raporApprovalFormatSql";
+import { currentLabYear } from "@/lib/labTerminYears";
 import { numuneWorkspaceSql } from "@/lib/numuneWorkspace";
 import { getLabScope, labScopeSql } from "@/lib/labResultAccess";
 import { getServerSession } from "next-auth";
@@ -79,7 +80,7 @@ export async function GET(request: NextRequest) {
   if (!session) return Response.json({ error: "Yetkisiz" }, { status: 401 });
 
   const sp = request.nextUrl.searchParams;
-  const year = Math.max(0, parseInt(sp.get("year") || "2026", 10) || 0);
+  const year = Math.max(0, parseInt(sp.get("year") ?? currentLabYear(), 10) || 0);
   const terminDate = (sp.get("terminDate") || "").trim();
 
   const pool = await cosmoPool.then(p => p, (err) => {

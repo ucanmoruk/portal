@@ -1,3 +1,4 @@
+import { spektrotekFooter } from "./spektrotek/printFooter";
 import { kysRequestCompany } from "./kysRequestCompany";
 import { REQUEST_FORM_CSS } from "./kysRequestFormStyle";
 
@@ -30,7 +31,7 @@ export function requestFormMarkup(data:RequestFormData,options:{logo?:string;hid
     </dl></section>`:""}
     ${data.teknikSartname?`<section class="${cls("notes")}"><h2>${label("Teknik şartname","Technical specification")}</h2><p>${e(data.teknikSartname)}</p></section>`:""}
     <section class="${cls("notes")}"><h2>${label("Notlar / teslimat bilgileri","Notes / delivery information")}</h2><p>${e(data.notlar||"—")}</p></section>
-    ${brand?`<section class="${cls("companyDetails")}"><strong>${e(brand.name)}</strong><p>${e(brand.address)}</p><p><a href="https://${e(brand.website)}">${e(brand.website)}</a> , <a href="mailto:${e(brand.email)}">${e(brand.email)}</a></p><p>${e(brand.phone)}</p></section>`:options.hideSignatures?"":`<div class="${cls("signatures")}"><div><span>Talep eden</span><strong>${e(data.olusturanAd)}</strong></div><div><span>Onaylayan</span><strong>${e(data.onaylayanAd)}</strong></div><div><span>Tedarikçi / teslim tarihi</span></div></div>`}
+    ${data.seri==="Spektrotek"?spektrotekFooter:brand?`<section class="${cls("companyDetails")}"><strong>${e(brand.name)}</strong><p>${e(brand.address)}</p><p><a href="https://${e(brand.website)}">${e(brand.website)}</a> , <a href="mailto:${e(brand.email)}">${e(brand.email)}</a></p><p>${e(brand.phone)}</p></section>`:options.hideSignatures?"":`<div class="${cls("signatures")}"><div><span>Talep eden</span><strong>${e(data.olusturanAd)}</strong></div><div><span>Onaylayan</span><strong>${e(data.onaylayanAd)}</strong></div><div><span>Tedarikçi / teslim tarihi</span></div></div>`}
     <footer class="${cls("footer")}"><span>${brand?"":e(options.company||"UNIQUE Analiz")}</span><span class="${cls("pageNumber")}">${label("Sayfa ","Page ")}</span></footer></article>`;
 }
 export function requestFormDocument(data:RequestFormData,logo:string,company?:string){

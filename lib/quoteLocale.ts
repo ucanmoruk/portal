@@ -19,7 +19,7 @@ const english: Record<string, string> = {
   "Açıklama": "Description", "Adet": "Quantity", "Birim Fiyat": "Unit Price", "Toplam Fiyat": "Total Price",
   "Uygulanan parametreler:": "Included parameters:",
   "Henüz hizmet satırı eklenmedi.": "No services have been added yet.",
-  "Ara Toplam:": "Subtotal:", "İskonto": "Discount", "KDV": "VAT", "Genel Toplam:": "Grand Total:",
+  "Toplam:": "Total:", "Ara Toplam:": "Subtotal:", "İskonto": "Discount", "KDV": "VAT", "Genel Toplam:": "Grand Total:",
   "TL Karşılığı:": "TRY Equivalent:", "Notlar:": "Notes:",
   "Teklifimizin geçerlilik süresi 30 gündür.": "This quotation is valid for 30 days.",
   "“*” işaretli analizler TÜRKAK tarafından TS EN ISO/IEC 17025'e göre akreditasyon kapsamımızda yer almaktadır.": "Tests marked with an asterisk (*) are within our scope of accreditation by TÜRKAK in accordance with TS EN ISO/IEC 17025.",

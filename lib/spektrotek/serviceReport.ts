@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { REQUEST_FORM_CSS } from '@/lib/kysRequestFormStyle';
-import { KYS_REQUEST_COMPANIES } from '@/lib/kysRequestCompany';
+import { spektrotekFooter } from './printFooter';
 
 export const serviceTypes = ['Arıza', 'Bakım', 'Kurulum', 'Eğitim', 'Diğer'] as const;
 export const serviceStatuses = ['Tamamlandı', 'Takip gerekiyor', 'Parça bekleniyor'] as const;
@@ -41,12 +41,12 @@ export const serviceDate = (v: unknown) => {
   return s.slice(0, 10).split('-').reverse().join('.');
 };
 export function serviceReportDocument(report: ServiceRecord, customer: {name: string;address?: string}, logo: string) {
-  const d = serviceDetails(report.DetailsJson), e = escapeServiceHtml, brand = KYS_REQUEST_COMPANIES.Spektrotek;
+  const d = serviceDetails(report.DetailsJson), e = escapeServiceHtml;
   const field = (label: string, value: unknown) => `<div><dt>${e(label)}</dt><dd>${e(value || '—')}</dd></div>`;
   const section = (label: string, value: unknown) => `<section class="service-section"><h2>${e(label)}</h2><p>${e(value || '—')}</p></section>`;
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Servis raporu SR-${Number(report.ID)}</title><style>
   *{box-sizing:border-box}body{margin:0}${REQUEST_FORM_CSS}
-  @page{size:A4;margin:14mm}.kys-request-form-page{padding:0;background:white}.kys-request-form-paper{padding:0;box-shadow:none;max-width:none}
+  .kys-request-form-page{padding:0;background:white}.kys-request-form-paper{padding:0;box-shadow:none;max-width:none}
   .service-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;margin:20px 0;font-size:11px}.service-grid div{break-inside:avoid;min-width:0}.service-grid dt{color:#6e6e73;margin-bottom:4px}.service-grid dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
   .service-section h2{font-size:13px;border-bottom:1px solid #d2d2d7;padding-bottom:7px;break-after:avoid}.service-section p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1.6;orphans:3;widows:3}.service-section{margin-top:18px}
   .service-signatures{display:flex;gap:40px;margin-top:35px;break-inside:avoid;font-size:11px}.service-signatures>div{flex:1;border-top:1px solid #d2d2d7;padding-top:9px}.service-signatures p{color:#6e6e73;font-size:10px}
@@ -55,7 +55,7 @@ export function serviceReportDocument(report: ServiceRecord, customer: {name: st
   <dl class="service-grid">${field('Müşteri',customer.name)}${field('Servis türü / sonuç',`${d.serviceType} / ${d.status}`)}${field('Adres / servis yeri',d.location || customer.address)}${field('Müşteri yetkilisi',d.contact)}${field('Cihaz / model',report.Device)}${field('Seri numarası',report.SerialNo)}${field('Teknisyen',report.Technician)}${field('Sonraki servis tarihi',d.nextServiceDate ? serviceDate(d.nextServiceDate) : '')}</dl>
   ${section('Bildirilen arıza / servis talebi',d.issue)}${section('Yapılan işlemler ve bulgular',report.WorkDone)}${section('Kullanılan parçalar / sarflar',report.Parts)}${section('Öneriler ve takip işlemleri',d.recommendations)}
   <div class="service-signatures"><div>Servis yetkilisi: ${e(report.Technician || '—')}<p>İmza</p></div><div>Müşteri yetkilisi: ${e(d.contact || '—')}<p>İmza / kaşe</p></div></div>
-  <section class="kys-request-form-companyDetails"><strong>${e(brand.name)}</strong><p>${e(brand.address)}</p><p>${e(brand.website)} · ${e(brand.email)} · ${e(brand.phone)}</p></section>
+  ${spektrotekFooter}
   </article></main></body></html>`;
 }
 export const serviceMailInput = z.object({

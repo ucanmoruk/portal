@@ -1,6 +1,7 @@
 "use client";
 import { useNumuneWorkspace } from "@/lib/numuneWorkspaceClient";
 import { workspaceFetch } from "@/lib/numuneWorkspaceClient";
+import { labToday, labTerminYears } from "@/lib/labTerminYears";
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -85,12 +86,6 @@ interface GlobalSearchRow {
   TabKey: MainKey | "approved";
 }
 
-function todayLocalISO() {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 10);
-}
-
 // FORMAT_TABS etiketlerini API anahtarına uydurur (Türkçe karakter + büyük harf).
 function normFmt(s: string): string {
   return s
@@ -154,7 +149,23 @@ export default function NumuneTakipLabClient() {
   const [formatTab, setFormatTab] = useState<ResultTab>("Tümü");
   // Kabul Et sonrası ilgili format tab'ını "kirli" işaretle
   const [refreshKey, setRefreshKey] = useState<Record<string, number>>({});
-  const [today] = useState(() => todayLocalISO());
+  const [today] = useState(() => labToday());
+  const [year, setYear] = useState(() => {
+    const requested = searchParams.get("year");
+    return requested && labTerminYears().includes(requested) ? requested : today.slice(0, 4);
+  });
+  const [terminDate, setTerminDate] = useState(searchParams.get("year") === year ? "" : today);
+  function changeYear(value: string) {
+    setYear(value);
+    setTerminDate("");
+  }
+  function changeTerminDate(value: string) {
+    setTerminDate(value);
+    if (value) {
+      const dateYear = value.slice(0, 4);
+      setYear(labTerminYears().includes(dateYear) ? dateYear : "");
+    }
+  }
   // Tab sayıları
   const [counts, setCounts] = useState<Counts>({ kabul: 0, sonuc: 0, geri: 0, onay: 0, byFormatLab: {} });
   const [globalSearch, setGlobalSearch] = useState("");
@@ -163,10 +174,14 @@ export default function NumuneTakipLabClient() {
   const [globalError, setGlobalError] = useState("");
   const [globalOpen, setGlobalOpen] = useState(false);
   const globalTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const countsRequest = useRef<AbortController | null>(null);
 
   const fetchCounts = useCallback(() => {
-    const params = new URLSearchParams({ year: "2026", terminDate: today });
-    workspaceFetch(`/api/numune-takip-lab/counts?${params}`, { cache: "no-store" })
+    countsRequest.current?.abort();
+    const controller = new AbortController();
+    countsRequest.current = controller;
+    const params = new URLSearchParams({ year, terminDate });
+    workspaceFetch(`/api/numune-takip-lab/counts?${params}`, { cache: "no-store", signal: controller.signal })
       .then(r => r.json())
       .then((j: Counts) => setCounts({
         kabul: Number(j.kabul ?? 0),
@@ -178,8 +193,11 @@ export default function NumuneTakipLabClient() {
         byFormatLab: j.byFormatLab ?? {},
       }))
       .catch(() => { /* yoksay */ });
-  }, [today]);
-  useEffect(() => { fetchCounts(); }, [fetchCounts]);
+  }, [year, terminDate]);
+  useEffect(() => {
+    fetchCounts();
+    return () => countsRequest.current?.abort();
+  }, [fetchCounts]);
 
   useEffect(() => {
     if (globalTimer.current) clearTimeout(globalTimer.current);
@@ -248,6 +266,10 @@ export default function NumuneTakipLabClient() {
 
   const jumpToGlobalResult = (row: GlobalSearchRow) => {
     if (row.TabKey !== "approved") {
+      const targetYear = row.MaxTermin?.slice(0, 4);
+      if (row.TabKey !== "kabul" && targetYear && targetYear !== year) {
+        changeYear(labTerminYears().includes(targetYear) ? targetYear : "");
+      }
       setMainTab(row.TabKey === "sonuc" && row.Grup?.trim() === "K.D." ? "sonuc-kd" : row.TabKey);
       if (row.TabKey === "sonuc") {
         const fmt = FORMAT_TABS.find(f => normFmt(f) === normFmt(row.RaporFormati));
@@ -472,8 +494,10 @@ export default function NumuneTakipLabClient() {
             acceptedOnly
             phase="lab"
             hideRaporTuruTabs
-            showTerminDateFilter={formatTab === "Tümü"}
-            defaultTerminDate={today}
+            year={year}
+            onYearChange={changeYear}
+            terminDate={formatTab === "Tümü" ? terminDate : ""}
+            onTerminDateChange={formatTab === "Tümü" ? changeTerminDate : undefined}
             enableExcelExport={formatTab === "Tümü"}
             onRefresh={fetchCounts}
           />
@@ -484,6 +508,8 @@ export default function NumuneTakipLabClient() {
         <RaporTakipTable
           acceptedOnly
           phase="returned"
+          year={year}
+          onYearChange={changeYear}
           hideRaporTuruTabs
           onRefresh={fetchCounts}
         />
@@ -493,6 +519,8 @@ export default function NumuneTakipLabClient() {
         <RaporTakipTable
           acceptedOnly
           phase="approval"
+          year={year}
+          onYearChange={changeYear}
           hideRaporTuruTabs
           onRefresh={fetchCounts}
         />
