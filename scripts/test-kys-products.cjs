@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const ts = require('typescript');
@@ -8,6 +9,7 @@ function compile(file, imports = {}) {
   return mod.exports;
 }
 const products = compile('lib/kysProduct.ts');
+const sources = compile('lib/kysStockSources.ts');
 const draft = { ...products.emptyKysProduct, kategori: 'Kolonlar', marka: 'Marka', urunAciklamasi: 'Teknik açıklama', satisFiyati: '1.234,56', kdvOrani: '20', webSecili: true };
 let mysql = true, failInsert = false, state, work;
 const png = Buffer.from([137,80,78,71,13,10,26,10]);
@@ -26,7 +28,7 @@ const pool = { async transaction() { return {
     return { recordset: [], rowsAffected: [1] };
   } }; },
 }; } };
-const gallery = compile('lib/kysStockGallery.ts', { '@/lib/db': { cosmoPool: Promise.resolve(pool) }, '@/lib/mysqlCompat': { hasMysqlConfig: () => mysql }, '@/lib/kysStore': { ensureKysSchema: async () => {} } });
+const gallery = compile('lib/kysStockGallery.ts', { '@/lib/db': { cosmoPool: Promise.resolve(pool) }, '@/lib/mysqlCompat': { hasMysqlConfig: () => mysql }, '@/lib/kysStore': { ensureKysSchema: async () => {} }, '@/lib/kysStockSources': sources });
 (async () => {
   assert.equal(products.normalizeKysProduct(draft, 'Root').satisFiyati, 1234.56);
   assert.equal(products.normalizeKysProduct({ ...draft, kdvOrani: 0 }, 'Spektrotek').kdvOrani, 0);
@@ -58,10 +60,13 @@ const gallery = compile('lib/kysStockGallery.ts', { '@/lib/db': { cosmoPool: Pro
     await assert.rejects(gallery.addKysStockPhoto(7, { fileName: 'new.png', mimeType: 'image/png', data: png }), /en fazla 24/);
   }
   let user = { firmalar: ['Unique'] };
-  const imageRoute = compile('app/api/kys/stoklar/[id]/gorseller/[photoId]/route.ts', { '@/lib/portalYetki': { getPortalUser: async () => user }, '@/lib/kysStockGallery': { getKysStockSource: async () => 'Root', getKysStockPhoto: async () => { throw Error('unauthorized data read'); } } });
+  const access = { '@/lib/portalYetki': { getPortalUser: async () => user }, '@/lib/kysWorkspaceAccess': { workspaceAccess: async () => ({ user, edit: false }) }, '@/lib/kysStockSources': sources, '@/lib/kysStockGallery': { getKysStockSource: async () => 'Root', getKysStockPhoto: async () => { throw Error('unauthorized data read'); }, editKysStockPhoto: async () => { throw Error('unauthorized write'); } } };
+  const imageRoute = compile('app/api/kys/stoklar/[id]/gorseller/[photoId]/route.ts', { ...access, '@/lib/kysStokErisim': compile('lib/kysStokErisim.ts', access) });
   const context = { params: Promise.resolve({ id: '7', photoId: '2' }) };
   assert.equal((await imageRoute.GET(new Request('http://localhost'), context)).status, 403);
   assert.equal((await imageRoute.PATCH(new Request('http://localhost', { method: 'PATCH', body: '{}' }), context)).status, 403);
+  user = { firmalar: ['Root'] };
+  assert.equal((await imageRoute.PATCH(new Request('http://localhost', { method: 'PATCH', body: '{}' }), context)).status, 403, 'source access without edit permission cannot write');
   user = null;
   assert.equal((await imageRoute.GET(new Request('http://localhost'), context)).status, 401);
   console.log('PASS: product money/VAT/web validation, legacy-photo preservation, rollback, cover/order, soft removal, capacity, file signatures and gallery source authorization.');

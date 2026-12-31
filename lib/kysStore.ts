@@ -8,7 +8,7 @@ import { canReturnKysRequest, requireRequestAcceptance, requireRequestTransition
 import { ensureFaturaTrackingSchema } from "@/lib/faturaSchema";
 
 import { normalizeKysProduct, readKysProduct } from "@/lib/kysProduct";
-import { KYS_STOCK_SOURCES, kysStockSource } from "@/lib/kysStockSources";
+import { KYS_STOCK_SOURCES, StokGirdiHatasi, kysStockSource } from "@/lib/kysStockSources";
 
 type AnyRow = Record<string, any>;
 
@@ -75,7 +75,7 @@ function nullableText(value: unknown): string | null {
   return valueText || null;
 }
 
-function numberValue(value: unknown, fallback = 0): number {
+export function numberValue(value: unknown, fallback = 0): number {
   const raw = String(value ?? "").trim();
   const normalized = raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw;
   const n = Number(normalized);
@@ -124,10 +124,10 @@ function generatedStockBarcode(): string {
 async function productBarcode(pool: any, value: unknown, excludeId = 0): Promise<string> {
   const barkod = text(value).replace(/\s+/g, "");
   if (!barkod) return generatedUniqueStockBarcode(pool);
-  if (!isValidEan13(barkod)) throw new Error("Barkod geçerli bir EAN-13 olmalıdır (13 hane, doğru kontrol hanesi). Boş bırakırsanız otomatik oluşturulur.");
+  if (!isValidEan13(barkod)) throw new StokGirdiHatasi("Barkod geçerli bir EAN-13 olmalıdır (13 hane, doğru kontrol hanesi). Boş bırakırsanız otomatik oluşturulur.");
   const existing = await pool.request().input("Barkod", barkod).input("ID", excludeId)
     .query("SELECT ID FROM KysStokKart WHERE Barkod = @Barkod AND ID <> @ID");
-  if (existing.recordset[0]) throw new Error("Bu barkod başka bir stok kartında kullanılıyor.");
+  if (existing.recordset[0]) throw new StokGirdiHatasi("Bu barkod başka bir stok kartında kullanılıyor.");
   return barkod;
 }
 
@@ -139,7 +139,7 @@ async function generatedUniqueStockBarcode(pool: any): Promise<string> {
       .query("SELECT ID FROM KysStokKart WHERE Barkod = @Barkod");
     if (!existing.recordset[0]) return barkod;
   }
-  throw new Error("Benzersiz barkod oluşturulamadı. Lütfen tekrar deneyin.");
+  throw new StokGirdiHatasi("Benzersiz barkod oluşturulamadı. Lütfen tekrar deneyin.");
 }
 
 function rowNumber(row: AnyRow, key: string): number {
@@ -710,7 +710,7 @@ export async function createKysStock(input: KysStockInput, executor?: any) {
   await ensureKysSchema();
   const kod = text(input.kod);
   const ad = text(input.ad);
-  if (!kod || !ad) throw new Error("Kod ve ad zorunludur.");
+  if (!kod || !ad) throw new StokGirdiHatasi("Kod ve ad zorunludur.");
   const source = kysStockSource(input.kaynak, input.malzemeTuru);
   const product = input.urun === undefined ? null : JSON.stringify(normalizeKysProduct(input.urun, source));
   const pool = executor || await cosmoPool;
@@ -766,9 +766,9 @@ export async function createKysStockWithOpening(input: KysStockInput, opening: {
 export async function updateKysStock(id: number, input: KysStockInput) {
   await ensureKysSchema();
   const pool = await cosmoPool;
-  if (!text(input.kod) || !text(input.ad)) throw new Error("Kod ve ad zorunludur.");
+  if (!text(input.kod) || !text(input.ad)) throw new StokGirdiHatasi("Kod ve ad zorunludur.");
   const current = (await pool.request().input("ID", id).query("SELECT Kaynak, UrunBilgileri FROM KysStokKart WHERE ID=@ID")).recordset[0];
-  if (!current) throw new Error("Stok kartı bulunamadı.");
+  if (!current) throw new StokGirdiHatasi("Stok kartı bulunamadı.");
   const source = kysStockSource(input.kaynak ?? rowString(current, "Kaynak"));
   const product = input.urun === undefined
     ? JSON.stringify(normalizeKysProduct(readKysProduct(current.UrunBilgileri), source))
@@ -975,7 +975,7 @@ export async function createKysStockMovement(stokId: number, input: KysMovementI
   const pool = executor || await cosmoPool;
   const hareketTipi = text(input.hareketTipi) || "Giriş";
   const miktar = numberValue(input.miktar);
-  if (miktar <= 0) throw new Error("Miktar 0'dan büyük olmalıdır.");
+  if (miktar <= 0) throw new StokGirdiHatasi("Miktar 0'dan büyük olmalıdır.");
 
   const res = await pool.request()
     .input("StokID", stokId)
@@ -1033,7 +1033,7 @@ export async function addKysCertificate(input: {
       .input("HareketID", input.hareketId)
       .input("StokID", input.stokId)
       .query("SELECT ID FROM KysStokHareket WHERE ID = @HareketID AND StokID = @StokID");
-    if (!movement.recordset[0]) throw new Error("Seçilen marka / lot kaydı bu stok kartına ait değil.");
+    if (!movement.recordset[0]) throw new StokGirdiHatasi("Seçilen marka / lot kaydı bu stok kartına ait değil.");
   }
   const res = await pool.request()
     .input("StokID", input.stokId)
@@ -1055,7 +1055,7 @@ export async function getKysCertificateFile(id: number) {
   await ensureKysSchema();
   const pool = await cosmoPool;
   const res = await pool.request().input("ID", id).query(`
-    SELECT ID, DosyaAdi, MimeType, FileData FROM KysStokSertifika WHERE ID = @ID
+    SELECT ID, StokID, DosyaAdi, MimeType, FileData FROM KysStokSertifika WHERE ID = @ID
   `);
   return res.recordset[0] || null;
 }

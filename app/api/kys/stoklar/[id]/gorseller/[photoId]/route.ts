@@ -1,5 +1,7 @@
+import { z } from "zod";
 import { getPortalUser } from "@/lib/portalYetki";
 import { editKysStockPhoto, getKysStockPhoto, getKysStockSource } from "@/lib/kysStockGallery";
+import { stokHataYaniti, stokYazmaErisimi } from "@/lib/kysStokErisim";
 
 type Context = { params: Promise<{ id: string; photoId: string }> };
 
@@ -31,9 +33,13 @@ export async function GET(_request: Request, context: Context) {
 
 export async function PATCH(request: Request, context: Context) {
   try {
-    const result = await access(context);
-    if (result.error) return result.error;
-    await editKysStockPhoto(result.id!, result.photoId!, await request.json());
+    const params = await context.params;
+    const erisim = await stokYazmaErisimi(params.id);
+    if ("hata" in erisim) return erisim.hata;
+    const photoId = Number(params.photoId);
+    const govde = z.looseObject({}).safeParse(await request.json().catch(() => null));
+    if (!Number.isInteger(photoId) || photoId <= 0 || !govde.success) return Response.json({ error: "Geçersiz istek" }, { status: 400 });
+    await editKysStockPhoto(erisim.id, photoId, govde.data);
     return Response.json({ ok: true });
-  } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Görsel güncellenemedi." }, { status: 400 }); }
+  } catch (error) { return stokHataYaniti(error, "Görsel güncellenemedi."); }
 }

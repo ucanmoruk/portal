@@ -1,5 +1,6 @@
 import { getPortalUser } from "@/lib/portalYetki";
 import { getKysStockSource, validateStockPhoto } from "@/lib/kysStockGallery";
+import { stokHataYaniti, stokYazmaErisimi } from "@/lib/kysStokErisim";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getKysStockImage, updateKysStockImage } from "@/lib/kysStore";
@@ -25,20 +26,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       },
     });
   } catch (e: unknown) {
-    return Response.json({ error: e instanceof Error ? e.message : "Görsel alınamadı." }, { status: 500 });
+    return stokHataYaniti(e, "Görsel alınamadı.");
   }
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getServerSession(authOptions);
-  if (!session) return Response.json({ error: "Yetkisiz erişim" }, { status: 401 });
-
   try {
-    const { id } = await params;
-    const source = await getKysStockSource(Number(id));
-    if (!source) return Response.json({ error: "Stok kartı bulunamadı" }, { status: 404 });
-    const user = await getPortalUser();
-    if (!user?.firmalar.includes(source)) return Response.json({ error: "Bu stok için yetkiniz yok." }, { status: 403 });
+    const erisim = await stokYazmaErisimi((await params).id);
+    if ("hata" in erisim) return erisim.hata;
     const fd = await request.formData();
     const file = fd.get("file");
     if (!(file instanceof File)) return Response.json({ error: "Görsel dosyası zorunludur." }, { status: 400 });
@@ -47,13 +42,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     const data = Buffer.from(await file.arrayBuffer());
     validateStockPhoto(data, file.type);
-    await updateKysStockImage(Number(id), {
+    await updateKysStockImage(erisim.id, {
       fileName: file.name || "stok-gorseli",
       mimeType: file.type || "application/octet-stream",
       data,
     });
     return Response.json({ ok: true });
   } catch (e: unknown) {
-    return Response.json({ error: e instanceof Error ? e.message : "Görsel yüklenemedi." }, { status: 500 });
+    return stokHataYaniti(e, "Görsel yüklenemedi.");
   }
 }

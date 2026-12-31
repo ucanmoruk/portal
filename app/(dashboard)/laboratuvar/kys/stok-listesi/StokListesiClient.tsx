@@ -1,5 +1,6 @@
 "use client";
 
+import UrunEkleAi from "../urun-listesi/UrunEkleAi";
 import KysProductFields, { emptyKysProduct, type ProductDraft } from "../urun-listesi/KysProductFields";
 import type { KysProduct } from "@/lib/kysProduct";
 import { KYS_STOCK_SOURCES } from "@/lib/kysStockSources";
@@ -71,7 +72,7 @@ function fmt(value: number) {
   return Number(value || 0).toLocaleString("tr-TR", { maximumFractionDigits: 4 });
 }
 
-export default function StokListesiClient({ products = false }: { products?: boolean }) {
+export default function StokListesiClient({ products = false, aiKaynaklari = [] }: { products?: boolean; aiKaynaklari?: string[] }) {
   const [rows, setRows] = useState<StockRow[]>([]);
   const [search, setSearch] = useState("");
   const [malzemeTuru, setMalzemeTuru] = useState("");
@@ -235,6 +236,7 @@ export default function StokListesiClient({ products = false }: { products?: boo
 
   return (
     <>
+      {aiKaynaklari.length > 0 && <UrunEkleAi kaynaklar={aiKaynaklari} onKaydedildi={fetchRows} />}
       <div className={styles.toolbar}>
         <div className={styles.toolbarLeft}>
           <div className={styles.searchBox}>

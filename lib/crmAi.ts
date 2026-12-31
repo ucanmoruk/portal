@@ -2,7 +2,19 @@ import { z } from "zod";
 import { CrmAnalysis } from "@/lib/crmOffer";
 
 type Config = { provider: "anthropic" | "openai"; apiKey: string; model: string };
-type Message = { role: "user" | "assistant"; content: string };
+type Message = { role: "user" | "assistant"; content: string; images?: { mimeType: string; data: Buffer }[] };
+
+function wireMessage({ role, content, images }: Message, anthropic: boolean) {
+  if (!images?.length) return { role, content };
+  return { role, content: anthropic ? [
+    ...images.map(image => ({ type: "image", source: { type: "base64", media_type: image.mimeType, data: image.data.toString("base64") } })),
+    { type: "text", text: content },
+  ] : [
+    ...images.map(image => ({ type: "input_image", detail: "high", image_url: `data:${image.mimeType};base64,${image.data.toString("base64")}` })),
+    { type: "input_text", text: content },
+  ] };
+}
+
 export function crmAiConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const requested = env.CRM_AI_PROVIDER?.trim().toLowerCase();
   if (requested && !["anthropic", "openai"].includes(requested)) throw new Error("CRM_AI_PROVIDER anthropic veya openai olmalıdır.");
@@ -29,15 +41,16 @@ export async function requestCrmAnalysis(config: Config, system: string, message
 export async function requestCrmOutput<T extends z.ZodType>(config: Config, system: string, messages: Message[], output: T, fetcher: typeof fetch = fetch): Promise<z.infer<T>> {
   const schema = z.toJSONSchema(output);
   const anthropic = config.provider === "anthropic";
+  const wire = messages.map(message => wireMessage(message, anthropic));
   const response = await fetcher(anthropic ? "https://api.anthropic.com/v1/messages" : "https://api.openai.com/v1/responses", {
     method: "POST", signal: AbortSignal.timeout(90000),
     headers: anthropic ? { "x-api-key": config.apiKey, "anthropic-version": "2023-06-01", "Content-Type": "application/json" } : { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify(anthropic ? {
-      model: config.model, max_tokens: 8192, system, messages,
+      model: config.model, max_tokens: 8192, system, messages: wire,
       output_config: { format: { type: "json_schema", schema: claudeSchema(schema) } },
     } : {
       model: config.model, text: { format: { type: "json_schema", name: "crm_analysis", strict: true, schema } },
-      input: [{ role: "system", content: system }, ...messages],
+      input: [{ role: "system", content: system }, ...wire],
     }),
   });
   const data = await response.json().catch(() => ({}));

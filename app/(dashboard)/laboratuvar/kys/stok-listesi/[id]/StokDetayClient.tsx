@@ -36,6 +36,12 @@ function dateFmt(value?: string | null) {
   return m ? `${m[3]}.${m[2]}.${m[1]}` : String(value).slice(0, 10);
 }
 
+/** Hareket kaydının tarih ve saati (DB yerel saati). */
+function dateTimeFmt(value?: string | null) {
+  const time = String(value ?? "").match(/^\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2})/);
+  return time ? `${dateFmt(value)} ${time[1]}` : dateFmt(value);
+}
+
 export default function StokDetayClient({ id, products = false }: { id: number; products?: boolean }) {
   const router = useRouter();
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -307,7 +313,7 @@ export default function StokDetayClient({ id, products = false }: { id: number; 
               <tbody>
                 {detail.movements.length === 0 ? <tr><td colSpan={7}>Henüz hareket yok.</td></tr> : detail.movements.map(h => (
                   <tr key={h.id}>
-                    <td>{dateFmt(h.createdAt)}</td>
+                    <td>{dateTimeFmt(h.createdAt)}</td>
                     <td><span className={kys.pill}>{h.hareketTipi}</span></td>
                     <td>{fmt(h.miktar)} {h.birim}</td>
                     <td>{h.kaynakBirimAd || "-"} → {h.hedefBirimAd || "-"}</td>
