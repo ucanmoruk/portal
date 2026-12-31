@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import Header from "@/components/Header";
 import { SidebarProvider } from "@/components/SidebarProvider";
+import AsistanButonu from "@/components/asistan/AsistanButonu";
+import { ilkAd } from "@/lib/sesliAsistan/isim";
 import styles from "./dashboard-layout.module.css";
 import { getPermissionPool } from "@/lib/permissionStore";
 
@@ -46,6 +48,7 @@ export default async function DashboardLayout({
         <div className={styles.main} data-dashboard-main>
           <Header />
           <div className={styles.content} data-dashboard-content>{children}</div>
+          {(isAdmin || allowedKeys?.includes("laboratuvar.kys.stok-hareketleri")) && <AsistanButonu ad={ilkAd(session.user?.name)} />}
         </div>
       </div>
     </SidebarProvider>
