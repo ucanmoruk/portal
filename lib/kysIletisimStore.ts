@@ -133,7 +133,7 @@ export async function listKysIletisim(user: User, includeDetails = true) {
 
 export async function createKysIletisim(input:Record<string,unknown>,user:User,files:MessageFile[]=[]){
   await ensureKysIletisimSchema(); const tur=text(input.tur); const baslik=text(input.baslik); const icerik=text(input.icerik);
-  if(!["Duyuru","Mesaj","Görev"].includes(tur))throw new Error("Geçersiz iletişim türü."); if(!baslik)throw new Error("Başlık zorunludur."); if(!icerik&&!(tur==="Mesaj"&&files.length))throw new Error("İçerik zorunludur.");
+  if(!["Duyuru","Mesaj","Görev"].includes(tur))throw new Error("Geçersiz iletişim türü."); if(!baslik)throw new Error("Başlık zorunludur."); if(!icerik&&tur!=="Görev"&&!(tur==="Mesaj"&&files.length))throw new Error("İçerik zorunludur.");
   if (files.length && tur !== "Mesaj") throw new Error("Dosya ekleri yalnızca mesajlarda kullanılabilir.");
   const ids=Array.isArray(input.aliciIds)?input.aliciIds.map(text).filter(Boolean):[text(input.aliciId)].filter(Boolean);
   const names=Array.isArray(input.aliciAdlar)?input.aliciAdlar.map(text):[text(input.aliciAd)];
@@ -264,7 +264,7 @@ export async function updateKysGorevDetails(id:number,input:Record<string,unknow
   if(string(row,"OlusturanID")!==user.userId)throw new Error("Görevi yalnızca atayan kişi düzenleyebilir.");
   if(string(row,"Durum")==="Tamamlandı")throw new Error("Tamamlanan görevler düzenlenemez.");
   const baslik=text(input.baslik);const icerik=text(input.icerik);const aliciId=text(input.aliciId);const aliciAd=text(input.aliciAd);const baslangic=text(input.baslangicTarihi);const bitis=text(input.bitisTarihi);const termin=bitis||text(input.terminTarihi);const kategori=text(input.kategori);
-  if(!baslik||!icerik||!aliciId||!baslangic||!bitis)throw new Error("Başlık, içerik, alıcı, başlama ve bitiş tarihleri zorunludur.");
+  if(!baslik||!aliciId||!baslangic||!bitis)throw new Error("Başlık, alıcı, başlama ve bitiş tarihleri zorunludur.");
   if(bitis<baslangic)throw new Error("Bitiş tarihi başlama tarihinden önce olamaz.");
   if(!TASK_CATEGORIES.includes(kategori))throw new Error("Görev kategorisi seçilmelidir.");
   const checkpoints = taskCheckpoints(input.araKontrolTarihleri === undefined ? storedCheckpoints(row) : input.araKontrolTarihleri, baslangic, bitis);

@@ -78,8 +78,8 @@ export async function syncCalendar(user:User){
         const dates=eventTaskDates(event);
         // Preserve recipient, category and valid checkpoints; calendar cannot reassign tasks or spoof status.
         const full=data.gorevler.find(t=>t.id===task.id)!;
-        await updateKysGorevDetails(task.id,{baslik:event.summary||"Takvim görevi",icerik:event.description||"Google / iPhone takviminden oluşturuldu.",aliciId:task.aliciId,aliciAd:full.aliciAd,kategori:full.kategori||"Rutin",baslangicTarihi:dates.start,bitisTarihi:dates.end,araKontrolTarihleri:full.araKontrolTarihleri.filter((day:string)=>day>=dates.start&&day<=dates.end)},user);
-        Object.assign(task,{baslik:(event.summary||"Takvim görevi").slice(0,220),icerik:event.description||"Google / iPhone takviminden oluşturuldu.",baslangicTarihi:dates.start,bitisTarihi:dates.end,terminTarihi:dates.end,durum:task.durum==="Devam Ediyor"&&dates.start===dates.end?"Başladı":task.durum});
+        await updateKysGorevDetails(task.id,{baslik:event.summary||"Takvim görevi",icerik:event.description||"",aliciId:task.aliciId,aliciAd:full.aliciAd,kategori:full.kategori||"Rutin",baslangicTarihi:dates.start,bitisTarihi:dates.end,araKontrolTarihleri:full.araKontrolTarihleri.filter((day:string)=>day>=dates.start&&day<=dates.end)},user);
+        Object.assign(task,{baslik:(event.summary||"Takvim görevi").slice(0,220),icerik:event.description||"",baslangicTarihi:dates.start,bitisTarihi:dates.end,terminTarihi:dates.end,durum:task.durum==="Devam Ediyor"&&dates.start===dates.end?"Başladı":task.durum});
       }
       if(portalChanged||remoteChanged){event=await google<CalendarEvent>(token,`${path}/${encodeURIComponent(link.eventId)}`,"PATCH",taskEvent(task,event),event.etag);}
       link.hash=hashTask(task);link.etag=event.etag;

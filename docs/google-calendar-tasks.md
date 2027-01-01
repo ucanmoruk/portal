@@ -1,5 +1,7 @@
 # Google / iPhone görev takvimi
 
+> Not: Bağlantı bölümü (Bağla / Şimdi eşitle / Bağlantıyı kes) 2027-01-02'de Takvim ekranından kaldırıldı. Sunucu tarafı duruyor; aşağıdaki düğme adımlarının şu an ekranda karşılığı yoktur.
+
 Portal kullanıcıları kendi Google hesaplarını İç iletişim > Görevler > Takvim bölümünden bağlar. Her hesapta ayrı bir **Portal Görevler** takvimi oluşturulur. Kullanıcının kişisel/ana takvimi okunmaz. iPhone'da Google hesabını Takvim hesaplarına ekleyip Portal Görevler takvimini görünür ve yeni etkinlik için hedef takvim seçin. iCloud takvimi doğrudan bağlanmaz.
 
 ## Kurulum

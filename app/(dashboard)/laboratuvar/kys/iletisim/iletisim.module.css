@@ -590,6 +590,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.calendarNoteIcon { display:inline-block;margin-right:4px;vertical-align:-2px; }
 .calendarTask:hover {
   filter: brightness(0.97);
 }
@@ -720,6 +721,7 @@
 }
 .calendarDetailMeta strong { font-size:.9rem; }
 .calendarDetail > .timeline { margin: 0 26px; }
+.calendarDetail > .taskDiscussion { margin: 0 26px; }
 .calendarDetail > .taskActions { padding: 0 26px 24px; }
 .pagination {
   display: flex;
@@ -905,6 +907,7 @@
   .calendarDetailBody p { padding:16px;font-size:1rem; }
   .calendarDetailMeta { grid-template-columns:1fr 1fr;margin:0 18px; }
   .calendarDetail > .timeline { margin:0 18px; }
+  .calendarDetail > .taskDiscussion { margin:0 18px; }
   .calendarDetail > .taskActions { padding:0 18px 20px; }
   .weekdays span {
     padding: 5px 2px;

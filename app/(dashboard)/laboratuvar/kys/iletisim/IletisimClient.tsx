@@ -30,7 +30,6 @@ import {
 import { messageReplyStatus } from "@/lib/kysMessageReply";
 import { TASK_CATEGORIES, isOverdue, isMultiDayTask } from "@/lib/kysTaskPlanning";
 import LabAkisi from "./LabAkisi";
-import CalendarConnection from "./CalendarConnection";
 import styles from "./iletisim.module.css";
 
 type Person = { ID: number | string; Ad: string };
@@ -66,6 +65,13 @@ const fmt = (v: string | null) =>
       })
     : "-";
 const PAGE_SIZE = 8;
+// Bitiş tarihi, kullanıcı ayrıca ileri bir tarih seçmedikçe başlama tarihini izler.
+function withStartDate<T extends { baslangicTarihi: string; bitisTarihi: string }>(form: T, start: string): T {
+  const followsStart = !form.bitisTarihi || form.bitisTarihi === form.baslangicTarihi || form.bitisTarihi < start;
+  return { ...form, baslangicTarihi: start, bitisTarihi: followsStart ? start : form.bitisTarihi };
+}
+// Başlığın kopyası (Telegram görevleri) ve zorunlu alanı geçmek için yazılmış "." gibi metinler içerik sayılmaz.
+const hasDescription = (task: Item) => /[\p{L}\p{N}]/u.test(task.icerik || "") && task.icerik.trim() !== task.baslik.trim();
 const dateKey = (value: Date) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
 const taskDateRange = (task: Item): [string, string] | null => {
   const start = String(task.baslangicTarihi || task.terminTarihi || "").slice(0, 10);
@@ -623,10 +629,6 @@ export default function IletisimClient({
           </>
         )}
       </div>}
-      {tab === "Görev" && taskView === "takvim" && <>
-        {searchParams.get("takvim") === "error" && <p role="alert">Google bağlantısı tamamlanamadı. İzinleri ve kurulum ayarlarını kontrol edip yeniden bağlayın.</p>}
-        <CalendarConnection onSync={() => load(true)} />
-      </>}
       {tab === "Lab Akışı" ? <LabAkisi /> : loading ? (
         <div className={styles.empty}>Yükleniyor…</div>
       ) : tab === "İstatistikler" ? (
@@ -896,6 +898,7 @@ export default function IletisimClient({
                         const overdue = Boolean(task.terminTarihi && new Date(`${task.terminTarihi}T23:59:59`) < new Date() && task.durum !== "Tamamlandı");
                         const state = task.tur === "Duyuru" ? "Duyuru" : overdue ? "Gecikti" : task.durum === "Atandı" ? "Bekliyor" : task.durum;
                         return <button key={task.id} className={`${styles.calendarTask} ${styles.calendarSpanTask} ${styles[`calendar${state}`] || ""} ${task.kategori ? styles[`calendarCategory${task.kategori.replace(/\s/g, "")}`] || "" : ""}`} style={{ gridColumn: `${startColumn + 1} / ${endColumn + 2}`, gridRow: lane + 1 }} title={`${task.baslik} · ${range[0]} – ${range[1]}`} onClick={() => { setCalendarTaskId(task.id); if (!task.okundu && task.aliciId === currentUserId) void action({ islem: "okundu", id: task.id }); }}>
+                          {hasDescription(task) && <MessageSquare size={11} className={styles.calendarNoteIcon} role="img" aria-label="Açıklama var" />}
                           {task.tur === "Duyuru" ? "Duyuru · " : task.kategori ? `${task.kategori} · ` : ""}{task.baslik}
                         </button>;
                       })}
@@ -1036,7 +1039,7 @@ export default function IletisimClient({
                 )}
                 {open && (
                   <div className={styles.taskDetail}>
-                    <section className={styles.taskDescription}><h3>Görev açıklaması</h3><p>{item.icerik}</p></section>
+                    <section className={styles.taskDescription}><h3>Görev açıklaması</h3><p>{item.icerik || "Açıklama girilmemiş."}</p></section>
                     <h3 className={styles.taskSectionTitle}>İşlem geçmişi</h3>
                     <div className={styles.timeline}>
                       {item.akış?.map((log, i) => (
@@ -1128,7 +1131,7 @@ export default function IletisimClient({
               </label>
               {form.tur === "Görev" && <label>Kategori<select value={form.kategori} onChange={(e) => setForm((f) => ({ ...f, kategori: e.target.value }))}>{TASK_CATEGORIES.map(category => <option key={category}>{category}</option>)}</select></label>}
               {form.tur === "Görev" && <>
-                <label>Başlama tarihi<input required type="date" value={form.baslangicTarihi} onChange={(e) => setForm((f) => ({ ...f, baslangicTarihi: e.target.value }))} /></label>
+                <label>Başlama tarihi<input required type="date" value={form.baslangicTarihi} onChange={(e) => setForm((f) => withStartDate(f, e.target.value))} /></label>
                 <label>Tekrar<select value={form.tekrar} onChange={e => setForm(f => ({ ...f, tekrar: e.target.value }))}><option value="yok">Tek seferlik</option><option value="gunluk">Günlük</option><option value="haftalik">Haftalık</option><option value="aylik">Aylık</option></select></label>
                 {form.tekrar !== "yok" ? <><label>{form.tekrar === "gunluk" ? "Kaç gün sürecek?" : form.tekrar === "haftalik" ? "Kaç hafta sürecek?" : "Kaç ay sürecek?"}<input type="number" aria-describedby="task-repeat-help" min={1} max={366} step={1} value={form.gunSayisi} onChange={e => setForm(f => ({ ...f, gunSayisi: e.target.value }))} /></label><p id="task-repeat-help" className={styles.repeatHelp}>Her {form.tekrar === "gunluk" ? "gün" : form.tekrar === "haftalik" ? "hafta" : "ay"} ayrı görev oluşturulur; bildirimi görev günü gelir.{form.tekrar === "aylik" && <span> Tarih o ayda yoksa ayın son günü kullanılır.</span>}</p></> : <label>Bitiş tarihi<input required type="date" min={form.baslangicTarihi || undefined} value={form.bitisTarihi} onChange={(e) => setForm((f) => ({ ...f, bitisTarihi: e.target.value, terminTarihi: e.target.value }))} /></label>}
               </>}
@@ -1146,7 +1149,7 @@ export default function IletisimClient({
                 </label>
               )}
               <label className={styles.full}>
-                İçerik
+                {form.tur === "Görev" ? "İçerik (isteğe bağlı)" : "İçerik"}
                 <textarea
                   rows={5}
                   value={form.icerik}
@@ -1173,11 +1176,11 @@ export default function IletisimClient({
             <div className={styles.form}>
               <label>Başlık<input value={editTaskForm.baslik} onChange={(event) => setEditTaskForm((form) => ({ ...form, baslik: event.target.value }))} /></label>
               <label>Alıcı<select value={editTaskForm.aliciId} onChange={(event) => setEditTaskForm((form) => ({ ...form, aliciId: event.target.value }))}>{people.map((person) => <option key={String(person.ID)} value={String(person.ID)}>{person.Ad}</option>)}</select></label>
-              <label>Başlama tarihi<input required type="date" value={editTaskForm.baslangicTarihi} onChange={(event) => setEditTaskForm((form) => ({ ...form, baslangicTarihi: event.target.value }))} /></label>
+              <label>Başlama tarihi<input required type="date" value={editTaskForm.baslangicTarihi} onChange={(event) => setEditTaskForm((form) => withStartDate(form, event.target.value))} /></label>
               <label>Bitiş tarihi<input required type="date" min={editTaskForm.baslangicTarihi || undefined} value={editTaskForm.bitisTarihi} onChange={(event) => setEditTaskForm((form) => ({ ...form, bitisTarihi: event.target.value }))} /></label>
               <label>Kategori<select value={editTaskForm.kategori} onChange={(event) => setEditTaskForm((form) => ({ ...form, kategori: event.target.value }))}>{TASK_CATEGORIES.map(category => <option key={category}>{category}</option>)}</select></label>
               <CheckpointFields dates={editTaskForm.araKontrolTarihleri} start={editTaskForm.baslangicTarihi} end={editTaskForm.bitisTarihi} onChange={dates => setEditTaskForm(f => ({...f,araKontrolTarihleri:dates}))} />
-              <label className={styles.full}>Açıklama<textarea rows={5} value={editTaskForm.icerik} onChange={(event) => setEditTaskForm((form) => ({ ...form, icerik: event.target.value }))} /></label>
+              <label className={styles.full}>Açıklama (isteğe bağlı)<textarea rows={5} value={editTaskForm.icerik} onChange={(event) => setEditTaskForm((form) => ({ ...form, icerik: event.target.value }))} /></label>
             </div>
             <footer><button onClick={() => setEditingTask(null)}>Vazgeç</button><button className={styles.primary} onClick={() => void saveTaskEdit()}>Güncelle</button></footer>
           </div>
