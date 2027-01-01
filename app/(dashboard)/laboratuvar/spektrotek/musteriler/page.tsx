@@ -1,5 +1,6 @@
 'use client';
 import ListPagination from '../_components/ListPagination';
+import DialogFrame from '../_components/DialogFrame';
 
 import Link from 'next/link';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -24,6 +25,7 @@ export default function SpektrotekMusteriler() {
   const loadRequest = useRef(0);
 
   const [message, setMessage] = useState('');
+  const [formError, setFormError] = useState('');
   const [loadError, setLoadError] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -48,25 +50,35 @@ export default function SpektrotekMusteriler() {
     setLoading(false);
   }, [debouncedSearch, page, showPassive, sort]);
 
-  useEffect(() => { void load(); return () => { loadRequest.current++; }; }, [load]);
+  useEffect(() => {
+    void load();
+    const requestId = loadRequest.current;
+    return () => { if (loadRequest.current === requestId) loadRequest.current = requestId + 1; };
+  }, [load]);
 
   function openCreate() {
+    setFormError('');
     setEditingId(null);
     setForm({ type: 'Tedarikçi', status: 'Active', name: '', phone: '', email: '', address: '', web: '', taxOffice: '', taxNumber: '', authorizedPerson: '', notes: '' });
     setModalOpen(true);
   }
-  function openEdit(c: SktCustomer) { setEditingId(c.id); setForm(c); setModalOpen(true); }
+  function openEdit(c: SktCustomer) { setFormError(''); setEditingId(c.id); setForm(c); setModalOpen(true); }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (saving) return;
     setSaving(true);
-    const result = editingId ? await updateCustomer(editingId, form) : await addCustomer(form);
-    setSaving(false);
-    if (!result.success) { setMessage('Firma kaydedilemedi; bilgileri ve yetkinizi kontrol edin.'); return; }
-    setModalOpen(false);
-    load();
+    setFormError('');
+    try {
+      const result = editingId ? await updateCustomer(editingId, form) : await addCustomer(form);
+      if (!result.success) { setFormError('Firma kaydedilemedi; bilgileri ve yetkinizi kontrol edin.'); return; }
+      setModalOpen(false);
+      await load();
+    } catch {
+      setFormError('Firma kaydedilemedi. Bağlantıyı kontrol edip tekrar deneyin.');
+    } finally { setSaving(false); }
   }
+
   async function handleDelete(id: string) {
     if (!confirm('Bu müşteriyi pasife almak istiyor musunuz?')) return;
     await deleteCustomer(id);
@@ -89,12 +101,14 @@ export default function SpektrotekMusteriler() {
     finally { setSyncing(false); }
   }
   async function exportCsv() {
-    const { customers: all } = await getCustomers({ page: 1, limit: 10000, search: debouncedSearch, status: showPassive ? 'Passive' : 'Active', sort });
-    const headers = ['Tür','Firma Adı','Yetkili','Telefon','Email','Cari Açık (TRY)','Web','Vergi Dairesi','Vergi No','Notlar','Durum'];
-    const rows = all.map(c => [c.type, c.name, c.authorizedPerson||'', c.phone, c.email, c.openBalance == null ? '' : c.openBalance.toFixed(2), c.web||'', c.taxOffice||'', c.taxNumber||'', (c.notes||'').replace(/\n/g,' '), c.status].map(v => `"${v}"`).join(','));
+    const { customers: all, error } = await getCustomers({ page: 1, limit: 10000, search: debouncedSearch, status: showPassive ? 'Passive' : 'Active', sort });
+    if (error) { setMessage(error); return; }
+    const headers = ['Tür','Firma Adı','Yetkili','Telefon','Email','Talep Sayısı','Cari Açık (TRY)','Web','Vergi Dairesi','Vergi No','Notlar','Durum'];
+    const rows = all.map(c => [c.type, c.name, c.authorizedPerson||'', c.phone, c.email, String(c.requestCount || 0), c.openBalance == null ? '' : c.openBalance.toFixed(2), c.web||'', c.taxOffice||'', c.taxNumber||'', (c.notes||'').replace(/\n/g,' '), c.status].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
     const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })), download: 'Spektrotek-Musteriler.csv' });
     document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(a.href);
   }
 
   const totalPages = Math.ceil(total / limit);
@@ -104,7 +118,7 @@ export default function SpektrotekMusteriler() {
       <div className={styles.pageHeader}>
         <div>
           <h1 className={styles.title}>Müşteriler</h1>
-          <p className={styles.subtitle}>Müşteri ilişkileri, iletişim bilgileri ve işlem geçmişi tek bir yerde.</p>
+          <p className={styles.subtitle}>Spektrotek müşteri portföyü, iletişim bilgileri ve işlem geçmişi.</p>
         </div>
 
       </div>
@@ -156,7 +170,7 @@ export default function SpektrotekMusteriler() {
                 <th>Firma adı</th>
                 <th>İletişim</th>
                 <th style={{textAlign:'right'}} aria-sort={sort === 'balance_desc' ? 'descending' : sort === 'balance_asc' ? 'ascending' : 'none'}><button type="button" className={styles.sortHeading} title="Ödeme ve mahsuplar sonrası cari açık tutar (TRY)" onClick={() => { setSort(sort === 'balance_desc' ? 'balance_asc' : 'balance_desc'); setPage(1); }}>Cari açık {sort === 'balance_desc' ? '↓' : sort === 'balance_asc' ? '↑' : '↕'}</button></th>
-                <th aria-sort={sort === 'requests_desc' ? 'descending' : sort === 'requests_asc' ? 'ascending' : 'none'}><button type="button" className={styles.sortHeading} onClick={() => { setSort(sort === 'requests_desc' ? 'requests_asc' : 'requests_desc'); setPage(1); }}>Talepler {sort === 'requests_desc' ? '↓' : sort === 'requests_asc' ? '↑' : '↕'}</button></th>
+                <th aria-sort={sort === 'requests_desc' ? 'descending' : sort === 'requests_asc' ? 'ascending' : 'none'}><button type="button" className={styles.sortHeading} onClick={() => { setSort(sort === 'requests_desc' ? 'requests_asc' : 'requests_desc'); setPage(1); }}>Talep sayısı {sort === 'requests_desc' ? '↓' : sort === 'requests_asc' ? '↑' : '↕'}</button></th>
                 <th>Notlar</th>
                 <th style={{ textAlign: 'right' }}>İşlemler</th>
               </tr>
@@ -204,13 +218,9 @@ export default function SpektrotekMusteriler() {
       </div>
 
       {modalOpen && (
-        <div className={styles.overlay}>
-          <div className={styles.modal}>
-            <div className={styles.modalHeader}>
-              <h2 className={styles.modalTitle}>{editingId ? 'Müşteriyi Düzenle' : 'Yeni Müşteri'}</h2>
-              <button aria-label="Kapat" className={styles.modalClose} onClick={() => setModalOpen(false)}>×</button>
-            </div>
+        <DialogFrame compact title={editingId ? 'Müşteriyi düzenle' : 'Yeni müşteri'} subtitle="Firma ve iletişim bilgileri" labelId="customer-editor-title" busy={saving} onClose={() => setModalOpen(false)}>
             <form onSubmit={handleSave} className={styles.formGrid2}>
+              {formError && <p role="alert" className={`${styles.formError} ${styles.fullSpan}`}>{formError}</p>}
               <div className={styles.formGroup}>
                 <label className={styles.formLabel} htmlFor="customer-type">Tür</label>
                 <select id="customer-type" className={styles.formSelect} value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
@@ -254,12 +264,11 @@ export default function SpektrotekMusteriler() {
                 <textarea id="customer-notes" className={styles.formTextarea} value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} />
               </div>
               <div className={styles.formActions}>
-                <button type="button" className={styles.btn} onClick={() => setModalOpen(false)}>İptal</button>
+                <button type="button" className={styles.btn} disabled={saving} onClick={() => setModalOpen(false)}>İptal</button>
                 <button type="submit" disabled={saving} className={`${styles.btn} ${styles.btnPrimary}`}>{editingId ? 'Güncelle' : 'Kaydet'}</button>
               </div>
             </form>
-          </div>
-        </div>
+        </DialogFrame>
       )}
     </div>
   );

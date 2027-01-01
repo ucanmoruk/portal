@@ -363,3 +363,14 @@
 .sortHeading {border:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;text-align:left;padding:0;}
 
 .page {font-size:.8125rem;}.pagination {font-size:.76rem;}.contentCard>p {font-size:.8rem;}.balanceAmount {text-align:right;font-weight:600;font-variant-numeric:tabular-nums;}.formActions {font-size:.8rem;}
+
+/* Preserve the shared table's readable type and spacing on narrow screens. */
+.customerTable { min-width:900px; }
+.customerTable thead th { font-size:.75rem;letter-spacing:.025em; }
+.customerTable tbody td { font-size:.845rem!important;padding:12px 14px; }
+.customerTable .companyName a { white-space:normal;overflow-wrap:break-word; }
+.customerTable .contactCell a { white-space:nowrap; }
+.customerTable .sortHeading { text-align:inherit; }
+.customerTable .requestCount { font-variant-numeric:tabular-nums; }
+.customerTable td .iconBtn { width:30px;height:30px; }
+@media(max-width:767px){.customerTable thead th{font-size:.75rem;padding:12px 14px;}.customerTable tbody td{white-space:normal;}}
