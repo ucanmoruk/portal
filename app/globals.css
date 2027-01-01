@@ -130,10 +130,16 @@ body {
                "Helvetica Neue", Arial, sans-serif;
   background: var(--color-bg);
   color: var(--color-text-primary);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
   line-height: 1.5;
   overflow-x: clip;
+}
+
+/* İnceltilmiş yazı yalnızca Retina ekranda net durur; 1x harici monitörde soluk ve bulanık görünür. */
+@media (min-resolution: 2dppx) {
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 }
 
 a {
