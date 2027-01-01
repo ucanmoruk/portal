@@ -134,6 +134,7 @@ const navGroups: NavGroup[] = [
       { label: "Müşteri Talep", href: "/iletisim/musteri-talep", menuKey: "iletisim.musteri-talep" },
       { label: "Spektrotek Talep", href: "/iletisim/spektrotek-talep", menuKey: "iletisim.spektrotek-talep" },
       { label: "Unique Talep", href: "/iletisim/unique-talep", menuKey: "iletisim.unique-talep" },
+      { label: "Projeler", href: "/iletisim/projeler", menuKey: "iletisim.projeler" },
     ],
   },
   {
