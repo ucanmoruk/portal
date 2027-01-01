@@ -2,8 +2,9 @@
 # Mac'ten elle cPanel yüklemesi: GitHub Actions FTP'ye ulaşamadığında kullanılır.
 # GitHub'da derlenmiş deploy.tar.gz'yi, deploy.yml ile aynı şekilde
 # _incoming/deploy.tar.gz.uploading olarak yükler, boyutu doğrular, deploy.tar.gz
-# adına çevirir; sunucudaki cron paketi açıp yeniden başlatır. Ardından canlı
-# sürümün beklenen commit'i sunmasını bekler.
+# adına çevirir; sunucudaki cron paketi açıp yeniden başlatır. Ardından paketin
+# açıldığını FTP'deki sürüm dosyasından doğrular (sitenin bot koruması HTTP
+# isteklerini engellediği için site üzerinden kontrol edilmez).
 #
 # Kullanım: deploy/manual-ftp-upload.sh <deploy.tar.gz> <beklenen-commit-sha>
 # Şifre gizli sorulur; dosyaya, komut geçmişine veya komut satırına yazılmaz.
@@ -39,13 +40,18 @@ REMOTE_SIZE=$(ftp -I "$BASE/deploy.tar.gz.uploading" | tr -d '\r' | awk -F': ' '
 [[ "$REMOTE_SIZE" == "$LOCAL_SIZE" ]] || { echo "Boyut uyuşmuyor (yerel $LOCAL_SIZE, sunucu ${REMOTE_SIZE:-?}). Yeniden adlandırılmadı."; exit 1; }
 echo "3/4 Boyut doğrulandı ($REMOTE_SIZE bayt). deploy.tar.gz adına çevriliyor."
 ftp -Q "-RNFR deploy.tar.gz.uploading" -Q "-RNTO deploy.tar.gz" --list-only "$BASE/" > /dev/null
-unset FTP_PASS
 
-echo "4/4 Sunucudaki cron'un paketi açması bekleniyor (genelde 10-15 dk, en fazla 25 dk)."
+APP_DIR="${FTP_DIR%_incoming}"
+echo "4/4 Sunucudaki cron'un paketi açması bekleniyor (cron aralığına göre 1-15 dk, en fazla 25 dk)."
 for attempt in $(seq 1 50); do
-  live=$(curl --silent --max-time 15 "https://lab.uniqueanalyse.com/_next/static/deployment.json?t=$(date +%s)" || true)
-  if [[ "$live" == *"$EXPECTED"* ]]; then echo "Canlı sürüm yayında: $EXPECTED"; exit 0; fi
+  # Tarball en son silinir: tarball yok + restart.txt beklenen commit = paket tamamen açıldı.
+  if files=$(ftp --max-time 30 --list-only "$BASE/") \
+    && ! tr -d '\r' <<< "$files" | grep -qx 'deploy.tar.gz' \
+    && marker=$(ftp --max-time 30 "ftp://$FTP_HOST/${APP_DIR}tmp/restart.txt") \
+    && [[ "$marker" == *"build:$EXPECTED"* ]]; then
+    echo "Paket açıldı ve yeniden başlatma sinyali verildi: $EXPECTED. Siteyi tarayıcıda açıp kontrol edin."; exit 0
+  fi
   sleep 30
 done
-echo "Yükleme tamam, ancak canlı sürüm henüz $EXPECTED değil. cPanel'de _incoming/extract-deploy.log dosyasına bakın."
+echo "Yükleme tamam, ancak sunucu henüz $EXPECTED paketini açmadı. cPanel'de _incoming/extract-deploy.log dosyasına bakın."
 exit 1
